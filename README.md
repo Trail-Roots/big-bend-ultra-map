@@ -1,7 +1,7 @@
 # Big Bend Ultra – course map website
 
 Static, responsive and printable Big Bend Ultra 2027 course & access map. 100 % TypeScript, built with **Bun**.
-Live: https://trail-roots.github.io/big-bend-ultra-map/
+Live: https://trail-roots.github.io/big-bend-ultra-map/ and https://bbu-web.pages.dev/
 
 ```
 sources/   raw inputs (GPX, stations sheet CSV, logistics KML, cached elevations, frozen arrows, curated layers, hillshade)
