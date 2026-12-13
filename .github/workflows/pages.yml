@@ -3,6 +3,9 @@ on:
   push:
     branches: [main]
   workflow_dispatch:
+  # weekly auto-rebuild: Mondays 12:00 UTC = 7:00 AM ET / 6:00 AM CT (EST/CST; one hour later during daylight time)
+  schedule:
+    - cron: '0 12 * * 1'
 permissions:
   contents: read
   pages: write
@@ -19,6 +22,7 @@ jobs:
       - uses: oven-sh/setup-bun@v2
       - run: bun install --frozen-lockfile
       # minimal build only: no QA/checks here (calcheck/printcheck/qa run locally); embed heights come from the committed site/embed-heights.json
+      # scripts/content.ts refreshes sources/calendar.ics from the public Google Calendar ICS feed (falls back to the committed snapshot when offline)
       - run: bun scripts/content.ts
       # timeline model (~9 s) only depends on these inputs: reuse it when they are unchanged
       - id: tlcache
@@ -56,6 +60,14 @@ jobs:
         with:
           name: site-dist
           path: dist
+      # scheduled / manual runs: keep the committed calendar snapshot (the offline fallback) in sync with what was just built
+      - if: github.event_name != 'push'
+        uses: actions/upload-artifact@v4
+        with:
+          name: calendar-snapshot
+          path: |
+            sources/calendar.ics
+            content/calendar.json
   cloudflare:
     needs: build
     runs-on: ubuntu-latest
@@ -78,3 +90,56 @@ jobs:
     steps:
       - id: deployment
         uses: actions/deploy-pages@v4
+  # Only on scheduled / manual runs: commit the refreshed calendar snapshot back to main when the calendar content changed.
+  # Google rewrites DTSTAMP and shuffles the event order on every download, so the .ics is compared per event, ignoring DTSTAMP and order.
+  # A push made with GITHUB_TOKEN does not start another workflow run, so this can never loop.
+  snapshot:
+    if: github.event_name != 'push' && github.ref == 'refs/heads/main'
+    needs: [build, cloudflare, deploy]
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+      - uses: oven-sh/setup-bun@v2
+      - uses: actions/download-artifact@v4
+        with:
+          name: calendar-snapshot
+          path: snapshot
+      - name: Commit calendar snapshot if the calendar changed
+        run: |
+          cat > "$RUNNER_TEMP/calsame.ts" <<'TS'
+          // exit 0 when two ICS files hold the same events, ignoring DTSTAMP (rewritten on every download) and event order
+          const norm = (t: string) => t.split('BEGIN:VEVENT').slice(1).map((b) => b.split('END:VEVENT')[0].split(/\r?\n/).filter((l) => !/^DTSTAMP/.test(l)).join('\n').trim()).sort();
+          const [a, b] = await Promise.all(process.argv.slice(2).map((f) => Bun.file(f).text()));
+          const head = (t: string) => t.split('BEGIN:VEVENT')[0];
+          process.exit(head(a) === head(b) && JSON.stringify(norm(a)) === JSON.stringify(norm(b)) ? 0 : 1);
+          TS
+          if [ "$(bun -e 'console.log(JSON.parse(require("fs").readFileSync("snapshot/content/calendar.json", "utf8")).fetched)')" != "true" ]; then
+            echo "::warning title=Calendar snapshot::The live Google Calendar feed could not be fetched during this run; the site was built from the committed snapshot. Nothing committed."
+            exit 0
+          fi
+          changed=""
+          if bun "$RUNNER_TEMP/calsame.ts" sources/calendar.ics snapshot/sources/calendar.ics; then
+            echo "sources/calendar.ics: same events as the committed snapshot"
+          else
+            cp snapshot/sources/calendar.ics sources/calendar.ics; changed="$changed sources/calendar.ics"
+          fi
+          if cmp -s content/calendar.json snapshot/content/calendar.json; then
+            echo "content/calendar.json: unchanged"
+          else
+            cp snapshot/content/calendar.json content/calendar.json; changed="$changed content/calendar.json"
+          fi
+          if [ -z "$changed" ]; then echo "Calendar unchanged; nothing to commit."; git status --short; exit 0; fi
+          git add -- sources/calendar.ics content/calendar.json
+          git -c user.name=stanley-erik -c user.email=stanley-erik@users.noreply.github.com commit -m "Weekly rebuild: sync calendar snapshot with the live Google Calendar" -- sources/calendar.ics content/calendar.json
+          for i in 1 2 3; do
+            if git push origin HEAD:main; then echo "Committed:$changed"; exit 0; fi
+            echo "Push rejected; merging latest main and retrying"
+            git pull --no-rebase --no-edit origin main
+          done
+          echo "::warning title=Calendar snapshot::Could not push the updated calendar snapshot to main."
+          exit 1
