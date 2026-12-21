@@ -11,17 +11,13 @@ export const lerp = (x: number, xs: number[], ys: number[]) => {
   let lo = 0, hi = xs.length - 1; while (hi - lo > 1) { const m = (lo + hi) >> 1; if (xs[m] <= x) lo = m; else hi = m; }
   return ys[lo] + ((ys[hi] - ys[lo]) * (x - xs[lo])) / (xs[hi] - xs[lo] || 1);
 };
-/** cumulative elevation gain over 0.05 mi samples: ±0.25 mi moving average, then a 10 ft hysteresis so GPS noise does not count as climbing */
-export const GAIN = { halfWin: 5, threshold: 10 };
+/** cumulative elevation gain at each of the profile's own points (content/profiles): every climb between consecutive points counts,
+ * with no moving average and no threshold, so totals match the route's elevation data (Erik, Dec 21 2026) */
 /** small seeded PRNG (mulberry32) so bootstrapped dots are stable between builds */
 const rng = (key: string) => { let h = 2166136261; for (const ch of key) h = Math.imul(h ^ ch.charCodeAt(0), 16777619); return () => { h += 0x6d2b79f5; let t = h; t = Math.imul(t ^ (t >>> 15), t | 1); t ^= t + Math.imul(t ^ (t >>> 7), t | 61); return ((t ^ (t >>> 14)) >>> 0) / 4294967296; }; };
 export function cumGain(ft: number[]) {
-  const n = ft.length, sm = ft.map((_, i) => { let t = 0, c = 0; for (let j = Math.max(0, i - GAIN.halfWin); j <= Math.min(n - 1, i + GAIN.halfWin); j++) { t += ft[j]; c++; } return t / c; });
-  const out: number[] = []; let a = sm[0], gain = 0;
-  for (const v of sm) {
-    if (v - a >= GAIN.threshold) { gain += v - a; a = v; } else if (a - v >= GAIN.threshold) a = v;
-    out.push(Math.round(gain));
-  }
+  const out: number[] = []; let gain = 0;
+  ft.forEach((v, i) => { if (i) gain += Math.max(0, v - ft[i - 1]); out.push(gain); });
   return out;
 }
 export function hoverData(c: Ctx) {
@@ -35,7 +31,7 @@ export function hoverData(c: Ctx) {
       const ll: [number, number] = [lerp(m, mi, lon), lerp(m, mi, lat)], a = VM.p(ll), b = VK.p(ll), rr = VR.p(ll);
       s.push([Math.round(m * 100) / 100, Math.round(lerp(m, pr.mi, pr.ft)), r1(a[0]), r1(a[1]), r1(b[0]), r1(b[1]), r1(rr[0]), r1(rr[1])]);
     }
-    const g = cumGain(s.map((q) => lerp(q[0], pr.mi, pr.ft)));
+    const cg = cumGain(pr.ft), g = s.map((q) => Math.round(lerp(q[0], pr.mi, cg))); // gain so far at each 0.05 mi sample, from the profile-point cumulative gain
     s.forEach((q, i) => q.splice(6, 0, g[i])); // [mile, ft, main x, y, mini x, y, gain, race-page x, y]
     courses[k] = { color: c.courses.colors[k], dist, s, bib: miniBib(k, c.courses.colors[k], 0, 0, c.colors, 0.85),
       // cutoffs as [mile, minutes after the start] for the "pace to make the next cutoff" readout
