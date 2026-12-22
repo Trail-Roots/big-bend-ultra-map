@@ -698,7 +698,7 @@ a.vw-plan{text-decoration:none}
   .stc-sub{margin:.15rem 0 0;color:#666;font-size:.72rem;line-height:1.25;overflow-wrap:break-word}
   .stc-mapbtn{position:relative;flex:none;width:56px;height:56px;padding:0;border:1px solid #e3e3e8;border-radius:6px;overflow:hidden;background:#f3f3f5;cursor:pointer;box-sizing:border-box}
   .stc-map,.stc-map svg.stzoom{position:absolute;inset:0;width:100%!important;height:100%!important;display:block;aspect-ratio:auto!important}
-  .stc-cols{display:grid;grid-template-columns:minmax(0,1.35fr) minmax(0,.65fr);gap:8px 10px;padding:0 10px 10px;align-items:start;min-width:0;box-sizing:border-box}
+  .stc-cols{display:grid;grid-template-columns:minmax(0,1fr) max-content;gap:8px 10px;padding:0 10px 10px;align-items:start;min-width:0;box-sizing:border-box} /* timing column sized to its longest line so start/cutoff rows stay on one line */
   .stcard-brief .amen{display:flex;flex-direction:column;gap:3px;padding:0;margin:0;grid-template-columns:none;min-width:0}
   .stcard-brief .am{min-width:0;align-items:flex-start;overflow-wrap:break-word}
   .stcard-brief .am .amv{margin-top:1px;flex:none}
@@ -736,6 +736,21 @@ a.vw-plan{text-decoration:none}
   .stbox .st-volbtn{display:inline-flex;align-items:center;justify-content:center;box-sizing:border-box;max-width:100%;padding:.4rem .95rem;border:1px solid #c9c9cf;border-radius:999px;background:#fff;color:#242428;font:600 .82rem/1 system-ui,-apple-system,"Segoe UI",sans-serif;text-decoration:none;white-space:nowrap}
   .stbox .st-volbtn:hover{border-color:#242428;background:#f4f4f4}
   .stbox .st-volbtn:focus-visible{outline:2px solid #2a2a2a;outline-offset:2px}
+}
+@media screen{
+  /* aid-station cards: when a card itself is narrow (short desktop windows shrink the sheet width, small phone embeds), stack Timing under the amenities so neither column is squeezed */
+  .stcard-brief{container-type:inline-size}
+  /* the station grid itself is the container: when 3 across would leave each card under ~310px (tablets, short desktop windows that shrink the sheet width), use 2 across */
+  .stcards-wrap{container-type:inline-size}
+  @media (min-width:740px){@container (max-width:957px){.stcards{grid-template-columns:repeat(2,minmax(0,1fr))}}}
+  /* very short desktop windows shrink the sheet width so far that even 2 across leaves cards under ~290px: one per row */
+  @media (min-width:740px){@container (max-width:630px){.stcards{grid-template-columns:minmax(0,1fr)}}}
+  @container (max-width:289px){
+    .stc-cols{grid-template-columns:minmax(0,1fr)}
+    .stcard-brief .amen{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,9em),1fr));gap:3px 10px}
+  }
+  .stc-cuts li{flex-wrap:nowrap}
+  .stc-cuts li>span{white-space:nowrap}
 }
 @media print{.st-subh{display:none!important}}
 
