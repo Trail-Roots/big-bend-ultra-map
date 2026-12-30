@@ -2,6 +2,7 @@
 
 import fs from 'node:fs';
 import path from 'node:path';
+import { applyCanonicalPoints, googleMapsUrl } from '../../scripts/lib/canonical-points';
 import { STATION_TPL, POI_TPL, poiNotes } from './labels';
 import { viewProjection, esc, f1, dash, station, poiDot, chaikin, simplifyPts, tireTrack, doubleTrack, STYLE } from './util';
 
@@ -20,13 +21,9 @@ const pois = J('pois.geojson');
 const VARIANT = 'B';
 const segsFC = JSON.parse(fs.readFileSync(path.join(C, 'segments.geojson'), 'utf8'));
 const PATTERNS: Record<string, any[]> = Object.fromEntries(segsFC.features.map((f: any) => [f.properties.code, f.properties.runs]));
-// Every aid-station marker and link uses its GPX segment break.
-for(const [stationName,sk] of Object.entries({'Start/Finish':'S/F','Waterhole Aid':'1','Contrabando Aid':'2','Whit Roy Aid':'3','Righthand Shutup Aid':'4','Paso al Solitario Aid':'5'})){
- const b=(segsFC.properties.breaks as {endpoint:string;coordinates:number[]}[]).find(b=>b.endpoint===stationName);
- if(!b)throw new Error('Missing GPX station break: '+stationName);
- stations.stations[sk].lonlat=b.coordinates;
- stations.stations[sk].link_lonlat=b.coordinates;
-}
+// Every station and segment-related POI uses the shared canonical point.
+const canonical=applyCanonicalPoints(ROOT,stations,pois);
+for(const p of Object.values(canonical))if(p.kind==='station')stations.stations[p.key].link_lonlat=[...p.coordinates];
 const segs = [...segsFC.features].sort((a:any,b:any)=>parseInt(b.properties.code)-parseInt(a.properties.code) || a.properties.code.localeCompare(b.properties.code));
 
 // Use 100K hillshade (covers [-103.908, 29.252] to [-103.714, 29.537]) with a tight custom view around the entire course!
@@ -129,10 +126,10 @@ const stationForEndpoint: Record<string,string> = {
 };
 const stationCoord=(sk:string):number[]=>stations.stations[sk].link_lonlat ?? stations.stations[sk].lonlat;
 const meters=(a:number[],b:number[])=>Math.hypot((a[0]-b[0])*111320*Math.cos(29.35*Math.PI/180),(a[1]-b[1])*110540);
-type LocationLink={name:string;coordinates:number[];kind:'station'|'poi'|'junction'};
+type LocationLink={name:string;coordinates:number[];kind:'station'|'poi'|'junction';canonical?:string};
 const locations:LocationLink[]=[];
 for(const sk of stations.order)locations.push({name:stations.stations[sk].name,coordinates:stationCoord(sk),kind:'station'});
-for(const poi of segsFC.properties.pois as {name:string;coordinates:number[]}[])locations.push({name:poi.name,coordinates:poi.coordinates,kind:'poi'});
+for(const p of Object.values(canonical))if(p.kind==='poi')locations.push({name:p.name,coordinates:[...p.coordinates],kind:'poi',canonical:p.id});
 const endpointLinks=new Map<string,LocationLink>();
 for(const f of segs){
  const p=f.properties,c=f.geometry.coordinates as number[][];
@@ -142,13 +139,15 @@ for(const f of segs){
    const sk=stationForEndpoint[name];
    loc=locations.find(l=>l.kind==='station'&&l.name===stations.stations[sk].name);
   }else{
-   loc=locations.find(l=>l.kind!=='station'&&(l.name===name&&meters(l.coordinates,co)<70||meters(l.coordinates,co)<1));
+   const ref=side==='from'?p.fromPoint:p.toPoint;
+   if(ref)loc=locations.find(l=>l.canonical===ref);
+   else loc=locations.find(l=>l.kind==='junction'&&(l.name===name&&meters(l.coordinates,co)<70||meters(l.coordinates,co)<1));
   }
   if(!loc){loc={name,coordinates:co,kind:'junction'};locations.push(loc);}
   endpointLinks.set(p.code+':'+side,loc);
  }
 }
-const mapsUrl=(co:number[])=>"https://www.google.com/maps/search/?api=1&query="+co[1].toFixed(6)+","+co[0].toFixed(6);
+const mapsUrl=googleMapsUrl;
 const mapLink=(co:number[],name:string,inner:string)=>'<a href="'+mapsUrl(co).replaceAll('&','&amp;')+'" aria-label="'+esc(name)+' on Google Maps" data-location="'+esc(name)+'"><title>'+esc(name)+'</title>'+inner+'</a>';
 const taps: {x:number;y:number;size:number;key:string}[]=[];
 let currentTap: {coordinates:number[];}= {coordinates:[]};
@@ -171,6 +170,7 @@ for(const loc of locations){
   return Math.hypot(sx-x,sy-y)<=radius;
  });
  if(onStation)continue;
+ if(loc.kind==='junction'&&locations.some(p=>p.kind==='poi'&&meters(p.coordinates,loc.coordinates)<1))continue;
  if(loc.kind==='poi'){
   jctSvg+='<circle class="segment-break place-marker poi-marker" data-map-link="'+esc(mapsUrl(loc.coordinates))+'" cx="'+f1(x)+'" cy="'+f1(y)+'" r="2.6" fill="#ffffff" stroke="#222222" stroke-width="1.1"/>';
  }else{

@@ -1,0 +1,90 @@
+{
+  "station:4": {
+    "id": "station:4",
+    "kind": "station",
+    "key": "4",
+    "name": "Shutup",
+    "index": 704,
+    "coordinates": [
+      -103.86341,
+      29.44553
+    ]
+  },
+  "poi:Burnt Camp Trailhead": {
+    "id": "poi:Burnt Camp Trailhead",
+    "kind": "poi",
+    "key": "Burnt Camp Trailhead",
+    "name": "Burnt Camp Trailhead",
+    "index": 875,
+    "coordinates": [
+      -103.82598000000002,
+      29.464370000000002
+    ]
+  },
+  "station:5": {
+    "id": "station:5",
+    "kind": "station",
+    "key": "5",
+    "name": "Solitario",
+    "index": 962,
+    "coordinates": [
+      -103.80366000000001,
+      29.491760000000003
+    ]
+  },
+  "poi:Pila Montoya 3": {
+    "id": "poi:Pila Montoya 3",
+    "kind": "poi",
+    "key": "Pila Montoya 3",
+    "name": "Pila Montoya 3",
+    "index": 1172,
+    "coordinates": [
+      -103.85894,
+      29.491950000000003
+    ]
+  },
+  "station:3": {
+    "id": "station:3",
+    "kind": "station",
+    "key": "3",
+    "name": "Whit Roy",
+    "index": 1683,
+    "coordinates": [
+      -103.81817000000001,
+      29.34401
+    ]
+  },
+  "station:1": {
+    "id": "station:1",
+    "kind": "station",
+    "key": "1",
+    "name": "Waterhole",
+    "index": 219,
+    "coordinates": [
+      -103.79522000000001,
+      29.31799
+    ]
+  },
+  "station:2": {
+    "id": "station:2",
+    "kind": "station",
+    "key": "2",
+    "name": "Contrabando",
+    "index": 2198,
+    "coordinates": [
+      -103.84556,
+      29.300290000000004
+    ]
+  },
+  "station:S/F": {
+    "id": "station:S/F",
+    "kind": "station",
+    "key": "S/F",
+    "name": "Start / Finish",
+    "index": 2646,
+    "coordinates": [
+      -103.75716000000001,
+      29.27052
+    ]
+  }
+}

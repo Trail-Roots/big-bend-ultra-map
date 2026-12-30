@@ -1,6 +1,7 @@
 
 import fs from 'node:fs';
 import path from 'node:path';
+import { googleMapsUrl } from '../../scripts/lib/canonical-points';
 import { viewProjection, esc, f1 } from './util';
 import { cutMin } from './timeline';
 import { orderedTraversal } from './ordered-traversal';
@@ -249,17 +250,20 @@ export function sweepLayer(c: any, V: any, access: string): string {
     const radius = sk === 'S/F' ? Math.sqrt(2900 * 1.8) / 2 : s.spectator ? Math.sqrt(2000 * 1.8) / 2 : Math.sqrt(2000) / 2;
     return { sx, sy, radius };
   });
-  for (const b of fc.properties.breaks as { coordinates: number[] }[]) {
+  for (const b of fc.properties.breaks as { name: string; canonical?: string; coordinates: number[] }[]) {
+    if (b.canonical) continue; // The existing station or POI marker represents this point.
     const [x, y] = P(b.coordinates);
-    if (stationMarkers.some(s => Math.hypot(s.sx - x, s.sy - y) <= s.radius)) continue;
-    // A shared boundary dot fades only after every segment meeting there has been swept.
     const same = (q: number[]) => Math.abs(q[0] - b.coordinates[0]) < 1e-7 && Math.abs(q[1] - b.coordinates[1]) < 1e-7;
+    if (stationMarkers.some(s => Math.hypot(s.sx - x, s.sy - y) <= s.radius)) continue;
+    if ((c.pois.features as any[]).some(f => f.geometry.type === 'Point' && same(f.geometry.coordinates))) continue;
+    // A shared boundary dot fades only after every segment meeting there has been swept.
     const times = (fc.features as any[]).filter(ft => {
       const cs = ft.geometry.coordinates as number[][];
       return same(cs[0]) || same(cs[cs.length - 1]);
     }).map(ft => cutMin(ft.properties.sweep)!);
-    const attrs = times.length ? ' data-sweep-at="' + Math.max(...times) + '" style="pointer-events:none"' : ' style="pointer-events:none"';
-    dots += '<g class="sweepbreak" data-ax="' + f1(x) + '" data-ay="' + f1(y) + '"><circle ' + attrs + ' cx="' + f1(x) + '" cy="' + f1(y) + '" r="' + f1(2.6 * k) + '" fill="#222" stroke="#fff" stroke-width="' + f1(0.8 * k) + '"/></g>';
+    const attrs = times.length ? ' data-sweep-at="' + Math.max(...times) + '"' : '';
+    const url = esc(googleMapsUrl(b.coordinates));
+    dots += '<g class="sweepbreak" data-ax="' + f1(x) + '" data-ay="' + f1(y) + '"><a class="sweep-junction" data-tip="' + esc(b.name) + '" href="' + url + '" target="_blank" rel="noopener" aria-label="' + esc(b.name + ' on Google Maps') + '"><title>' + esc(b.name) + '</title><circle ' + attrs + ' cx="' + f1(x) + '" cy="' + f1(y) + '" r="' + f1(2.6 * k) + '" fill="#222" stroke="#fff" stroke-width="' + f1(0.8 * k) + '"/></a></g>';
   }
 
   // Masked road artwork is transparent beneath the replacement route, including between dashes.

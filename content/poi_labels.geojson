@@ -52,11 +52,7 @@
     "poi": "burnt-camp",
     "title": "Burnt Camp Trailhead",
     "notes": [],
-    "align": "center",
-    "target": [
-     -103.826277,
-     29.464361
-    ]
+    "align": "center"
    },
    "geometry": {
     "type": "Point",
@@ -72,11 +68,7 @@
     "poi": "pila-montoya-3",
     "title": "Pila Montoya 3",
     "notes": [],
-    "align": "center",
-    "target": [
-     -103.85885745775455,
-     29.49182558150037
-    ]
+    "align": "center"
    },
    "geometry": {
     "type": "Point",

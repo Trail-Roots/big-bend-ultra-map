@@ -1,5 +1,7 @@
 import { regionData } from './regional';
 import { sweepLayer } from './sweeplayer';
+import path from 'node:path';
+import { applyCanonicalPoints } from '../../scripts/lib/canonical-points';
 import { northG, NORTH_INSET } from './north';
 import { stationLabel, poiLabel, areaLabel } from './labels';
 import { chaikin, mergeChains, simplifyPts, leaderLine, poiDot, SHEET, viewProjection, esc, f1, lineD, dash, STYLE, station, textBlock, gmapLink, tireTrack, doubleTrack, BAND_OP, BAND_TINT, tint } from './util';
@@ -16,6 +18,8 @@ export function hillImage(c, key, V, view = c.layout.views[key]) {
   return `<image href="${h.file}" x="${f1((bx0 - x0) * k)}" y="${f1((y1 - by1) * k)}" width="${f1((bx1 - bx0) * k)}" height="${f1((by1 - by0) * k)}" preserveAspectRatio="none"/>`;
 }
 export function renderMain(c) {
+  c = { ...c, stations: structuredClone(c.stations), pois: structuredClone(c.pois), poiLabels: structuredClone(c.poiLabels) };
+  applyCanonicalPoints(path.resolve(import.meta.dir, '../..'), c.stations, c.pois, c.poiLabels);
   const fig = c.layout.views.main.fig, W = fig[2] * SHEET.w, H = fig[3] * SHEET.h, V = viewProjection(c.layout.views.main, W, H), col = c.colors;
   const g = {}; const add = (k, s) => (g[k] = (g[k] || '') + s);
   add('topo', hillImage(c, 'main', V));
