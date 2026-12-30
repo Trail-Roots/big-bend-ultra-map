@@ -1041,8 +1041,13 @@ svg.mainmap .swbadge[data-state="closed"] .sweep-closed,svg.mainmap .swbadge[dat
 /* Flow view: runner charts above the segment list. Keep the elevation chart laid out to preserve the panel footprint. */
 #pb-prof .flow-segments{display:none}
 @media screen{
-  html.sweepview #pb-prof > svg.profile{visibility:hidden}
-  html.sweepview #pb-prof .flow-segments{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));align-items:start;gap:12px;position:absolute;inset:0;box-sizing:border-box;overflow-x:hidden;overflow-y:auto;overscroll-behavior:auto;background:#fff;font-family:"DejaVu Sans",system-ui,sans-serif;color:#222}
+  /* Flow view shows the segment-coloured 100K elevation profile in place of the segment list. */
+  html.sweepview #pb-prof > svg.profile g.pbody > path.ln.prof,
+  html.sweepview #pb-prof > svg.profile g.pbody > .plegend,
+  html.sweepview #pb-prof > svg.profile g.pbody > .plgbg,
+  html.sweepview #pb-prof > svg.profile > g.flowprof > path.fseg,
+  html.sweepview #pb-prof > svg.profile > g.flowprof > g.f20k{display:none}
+  html.sweepview #pb-prof .flow-segments{display:none !important;grid-template-columns:repeat(2,minmax(0,1fr));align-items:start;gap:12px;position:absolute;inset:0;box-sizing:border-box;overflow-x:hidden;overflow-y:auto;overscroll-behavior:auto;background:#fff;font-family:"DejaVu Sans",system-ui,sans-serif;color:#222}
   #pb-prof .flow-segments *{box-sizing:border-box;margin:0}
   #pb-prof .flow-segments table{width:100%;min-width:0;max-width:100%;table-layout:fixed}
   #pb-prof .flow-segments col{padding:0}
@@ -1117,3 +1122,10 @@ svg.mainmap .swbadge[data-state="closed"] .sweep-closed,svg.mainmap .swbadge[dat
 @media screen and (min-width:740px) and (max-width:859px){
  html body .topnav{column-gap:6px}
 }
+/* Flow elevation profile (preview): hidden outside Flow view and in print; segment labels use the chart font. */
+svg.profile > g.flowprof{display:none}
+@media screen{html.sweepview #pb-prof > svg.profile > g.flowprof{display:inline}}
+svg.profile g.flowprof text{font-family:"DejaVu Sans",system-ui,sans-serif}
+svg.profile g.flowprof{pointer-events:none}
+svg.profile g.pbody > .fseg-copy{display:none}
+@media screen{html.sweepview #pb-prof > svg.profile g.pbody > .fseg-copy{display:inline}}

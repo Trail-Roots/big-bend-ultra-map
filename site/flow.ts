@@ -145,3 +145,26 @@ export function applyFlowView(on: boolean) {
   addEventListener('resize', schedule);
   schedule();
 }
+
+// Flow elevation profile: draw the segment-coloured 100K line (and the 20K offset strip) inside the chart body,
+// right above the grey fill and below the station markers, so the existing markers stay on top. The race filter
+// replaces the body contents, so the pieces are re-inserted whenever that happens.
+{
+  const prof = document.querySelector<SVGSVGElement>('svg.profile');
+  const body = prof?.querySelector<SVGGElement>('g.pbody');
+  const fp = prof?.querySelector<SVGGElement>('g.flowprof');
+  if (prof && body && fp) {
+    let busy = false;
+    const mount = () => {
+      if (busy || body.querySelector(':scope > .fseg-copy')) return;
+      busy = true;
+      const fill = [...body.querySelectorAll<SVGPathElement>(':scope > path[data-course="100K"]')].find(p => !p.classList.contains('ln'));
+      const pieces = [...fp.querySelectorAll<SVGElement>(':scope > path.fseg, :scope > g.f20k')].map(n => { const c = n.cloneNode(true) as SVGElement; c.classList.add('fseg-copy'); return c; });
+      let anchor: Element | null = fill ?? null;
+      for (const p of pieces) { if (anchor) anchor.after(p); else body.prepend(p); anchor = p; }
+      busy = false;
+    };
+    new MutationObserver(mount).observe(body, { childList: true });
+    mount();
+  }
+}
