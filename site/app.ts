@@ -425,7 +425,14 @@ function scrollToFitMainMap(behavior: ScrollBehavior = 'smooth') {
     if (visTop > hi) target = hi; else if (visTop < lo) target = lo;
   } else target = mapTop - navH - gap;   // map taller than the view: align its top
   target = Math.max(0, target);
-  if (Math.abs(target - visTop) < 2) return;
+  if (Math.abs(target - visTop) < 2) {
+    // Embed: visTop is an iframe coordinate. If the iframe still starts below the host viewport,
+    // target can equal visTop even though the main map is off screen, so still ask the host to scroll.
+    if (!inEmbed) return;
+    const mapScreenTop = hostTop + mr.top;
+    const mapScreenBot = hostTop + mr.bottom;
+    if (mapScreenTop >= -1 && mapScreenBot <= vh + 1) return;
+  }
   if (inEmbed) parent.postMessage({ type: 'bbu-scroll-to', top: target, behavior }, '*');
   else window.scrollTo({ top: target, behavior });
 }
