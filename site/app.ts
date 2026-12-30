@@ -590,11 +590,20 @@ if (document.documentElement.classList.contains('embed') && parent !== window) {
   document.querySelectorAll<HTMLElement>('.sec-stpages .stpage').forEach((pg) => { const own = '#station-' + encodeURIComponent(pg.dataset.st!);
     pg.querySelectorAll('a').forEach((a) => { if (a.getAttribute('href') === own) a.replaceWith(...a.childNodes); }); });
   sbox?.addEventListener('close', () => { embedModal(sbox, false); if (/^#station-/.test(location.hash)) history.replaceState(null, '', location.pathname + location.search); });
+  // Mouse/pen drag-to-pan on a zoomed (or regional) main map calls setPointerCapture on the <svg>, which retargets the following click to the svg,
+  // so a click on a station marker/label arrived as a click on svg.mainmap and did nothing. Remember where the press started and whether it moved,
+  // and when the click lands on the svg itself, look up what is under the pointer (unless the press was a drag).
+  let mapPress: { x: number; y: number; moved: boolean } | null = null;
+  document.addEventListener('pointerdown', (e) => { mapPress = { x: e.clientX, y: e.clientY, moved: false }; }, true);
+  document.addEventListener('pointermove', (e) => { if (mapPress && !mapPress.moved && Math.hypot(e.clientX - mapPress.x, e.clientY - mapPress.y) > 5) mapPress.moved = true; }, true);
+  const STSEL = 'g.stpick[data-station], svg.mainmap g.stlabel[data-station]';
+  const stationUnder = (e: MouseEvent): Element | null => { if (mapPress?.moved) return null; const svg = (e.target as Element).closest?.('svg.mainmap'); if (!svg) return null;
+    for (const el of document.elementsFromPoint(e.clientX, e.clientY)) { if (!svg.contains(el)) continue; const s = el.closest(STSEL); if (s && svg.contains(s)) return s; } return null; };
   // clicks: station markers on the main map (instead of jumping to Google Maps; the lightbox links there), heat-map icons, race-table names, aid-station cards
   document.addEventListener('click', (e) => { const t = e.target as Element; if (!(t instanceof Element)) return;
     if (t.closest('a.am-cal, a[href="#drop-bags"]')) return; // drop-bag links go to the calendar (handled below)
     const card = t.closest<HTMLElement>('.stcard-brief'); if (card?.dataset.station && !(t as Element).closest('a, details.am-more, summary, .am-more-body')) { openStation(card.dataset.station); history.replaceState(null, '', `#station-${encodeURIComponent(card.dataset.station)}`); return; }
-    const a = t.closest<Element>('g.stpick, a.stlink, g.marker[data-station], g.pcall[data-st], svg.mainmap g.stlabel[data-station]'); if (!a) return; /* main-map station name labels open the station too */ const k = a.getAttribute('data-station') ?? a.getAttribute('data-st');
+    const a = t.closest<Element>('g.stpick, a.stlink, g.marker[data-station], g.pcall[data-st], svg.mainmap g.stlabel[data-station]') ?? stationUnder(e as MouseEvent); if (!a) return; /* main-map station name labels open the station too */ const k = a.getAttribute('data-station') ?? a.getAttribute('data-st');
     const ms = a.closest<HTMLElement>('.msfig-here'); if (ms ? k === ms.dataset.here : a.closest('.lightbox.stbox, .sec-stpages, .st-badge')) return; /* never a station's own details; milestone strips there link to the OTHER stations */ if (!k) return;
     if (document.querySelector('svg.mainmap.panning')) return; e.preventDefault(); openStation(k); history.replaceState(null, '', `#station-${encodeURIComponent(k)}`); });
   // prev / next through the aid stations (S/F, 1..5) or the race pages (100K..10K), wrapping: buttons + Left / Right arrow keys

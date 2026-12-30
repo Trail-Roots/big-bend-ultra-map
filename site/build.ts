@@ -117,3 +117,8 @@ fs.mkdirSync(path.join(D, 'plans'), { recursive: true });
 for (const f of ['finish_muted.jpg', 'parking_muted.jpg']) fs.copyFileSync(path.join(root, 'sources', 'curated', 'aerial', f), path.join(D, 'plans', f));
 fs.copyFileSync(path.join(root, 'sources', 'floorplan.svg'), path.join(D, 'plans', 'floorplan.svg')); // Erik's floor-plan drawing, served byte-for-byte
 { const { greenParking } = await import('./lib/floorplan-svg'); fs.writeFileSync(path.join(D, 'plans', 'floorplan-green.svg'), greenParking(fs.readFileSync(path.join(root, 'sources', 'floorplan.svg'), 'utf8'))); } // display copy: parking recoloured green (source untouched)
+// cache busting: app.js / styles.css are referenced with a content hash, so a browser holding an older copy (GitHub Pages: max-age 600, and Safari may keep it longer)
+// fetches the new file as soon as it loads the new page
+{ const f = path.join(D, 'index.html'); let h = fs.readFileSync(f, 'utf8');
+  for (const n of ['app.js', 'styles.css']) { const v = Bun.hash(fs.readFileSync(path.join(D, n))).toString(36); h = h.replace(n === 'app.js' ? '<script src="app.js">' : '<link rel="stylesheet" href="styles.css">', n === 'app.js' ? `<script src="app.js?v=${v}">` : `<link rel="stylesheet" href="styles.css?v=${v}">`); }
+  if (!h.includes('app.js?v=') || !h.includes('styles.css?v=')) throw new Error('[cache-bust] asset references not rewritten'); fs.writeFileSync(f, h); }
