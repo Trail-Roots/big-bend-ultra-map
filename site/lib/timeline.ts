@@ -76,7 +76,7 @@ export function renderTimeline(c: Ctx, opt?: { w?: number; ar: number }) {
     console.log(`timeline: every race band is 0 until its gun (${ts.length} samples, gun anchors)`);
     s += bands + tops;
     // subdued captions: above the heat map and above the stacked chart
-    s += `<text class="tlcap" x="${f1(LX + 4)}" y="${f1(sTop - 9)}" font-size="15" fill="${col.mute}" fill-opacity=".8">Runners at aid stations</text><text class="tlcap" x="${f1(LX + 4)}" y="${f1(vTop + 8)}" font-size="15" fill="${col.mute}" fill-opacity=".8">Runners on course</text>`;
+    s += `<text class="tlcap" x="${f1(LX + 4)}" y="${f1(sTop - 9)}" font-size="15" fill="${col.mute}" fill-opacity=".8">Runners at aid stations</text>${opt ? `<text class="tlcap sweep-fade-note" x="${f1(RX - 4)}" y="${f1(sTop - 9)}" text-anchor="end" font-size="15" fill="${col.mute}" style="pointer-events:none">faded = swept</text>` : ''}<text class="tlcap" x="${f1(LX + 4)}" y="${f1(vTop + 8)}" font-size="15" fill="${col.mute}" fill-opacity=".8">Runners on course</text>`;
     s += `<script type="application/json" class="tldata">${JSON.stringify({ xs: xs.map((x) => +x.toFixed(1)), v: Object.fromEntries(order.map((k) => [k, ts.map((tt) => +valAt(k, tt).toFixed(2))])), base, hgt })}</script>`;
   }
   // temperatures: median of every past race day (sources/curated/race-temps.json) under each 2-hour tick; range in the tooltip

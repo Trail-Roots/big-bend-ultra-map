@@ -87,7 +87,6 @@ for (const f of net.features) {
 }
 
 // Draw segments. Version A: solid color. Version B: PDF path-type patterns in the segment color.
-let segCasingSvg = '';
 let segLineSvg = '';
 const segScreenPts: { id: string; color: string; pts: [number, number][] }[] = [];
 const SC = 0.62; // proposal map is smaller than the PDF sheet
@@ -100,7 +99,6 @@ for (const f of segs) {
   const pts = (f.geometry.coordinates as number[][]).map(c => V.p(c) as [number, number]);
   const sm = screenLine(f.geometry.coordinates);
   const d = pathOf(sm);
-  segCasingSvg += '<path d="' + d + '" class="ln" stroke="#ffffff" stroke-width="5.2" stroke-linecap="round" stroke-linejoin="round"/>';
   if (VARIANT !== 'B') {
     segLineSvg += '<path d="' + d + '" class="ln" stroke="' + f.properties.color + '" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round"/>';
   } else {
@@ -384,7 +382,6 @@ const mapSvg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${MAP_W} ${
     ${hillImg}
     ${parkSvg}
     ${roadsSvg}
-    ${segCasingSvg}
     ${segLineSvg}
     ${poiSvg}
     ${fmLbl}

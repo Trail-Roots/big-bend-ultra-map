@@ -1029,3 +1029,9 @@ ul.st-timing .cutv .cut-note{display:block;white-space:normal;overflow-wrap:anyw
 
 /* Volunteer sweep segments on the main map: website Flow view only, never in print */
 @media print{svg.mainmap g.sweeplayer{display:none!important}}
+
+svg.mainmap g.layer[data-layer="dots"],svg.mainmap g.layer[data-layer="dots"] circle,svg.mainmap g.layer[data-layer="dots"] g{pointer-events:none}
+svg.mainmap g.sweeplayer .swept{opacity:.28;filter:saturate(.35)}
+.sweep-fade-note{visibility:hidden}
+html.sweepview .sweep-fade-note{visibility:visible}
+@media print{.sweep-fade-note{display:none}}

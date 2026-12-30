@@ -1,6 +1,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { viewProjection, esc, f1, dash, STYLE, tireTrack, doubleTrack } from './util';
+import { cutMin } from './timeline';
 
 // Volunteer sweep segments drawn on the main map (shown on the website when Flow is selected).
 // Same colours, path patterns, code badges and segment-break dots as the PDF "Volunteer Sweep Segments" page.
@@ -50,13 +51,14 @@ export function sweepLayer(c: any, V: any): string {
   const Vs = viewProjection({ x: [vx0, vx1], y: [y0, y1] }, MAP_W, MAP_H);
   const k = V.ppm / Vs.ppm; // main-map units per sweep-page unit
   const P = (q: number[]) => V.p(q) as [number, number];
-  const dOf = (cs: number[][]) => 'M' + cs.map((q) => { const [x, y] = P(q); return f1(x) + ',' + f1(y); }).join('L');
-  let casing = '', lines = '', leaders = '', badges = '', dots = '';
+  let lines = '', leaders = '', badges = '', dots = '';
   const SC = 0.62 * k;
   for (const f of fc.features) {
     const p = f.properties;
-    const dd = dOf(f.geometry.coordinates);
-    casing += '<path d="' + dd + '" class="ln" stroke="#ffffff" stroke-width="' + f1(5.2 * k) + '" stroke-linecap="round" stroke-linejoin="round"/>';
+    const sweepAt = cutMin(p.sweep);
+    if (sweepAt === null) throw new Error('[sweep] invalid sweep time for ' + p.code);
+    const attrs = ' data-sweep-seg="' + esc(p.code) + '" data-sweep-at="' + sweepAt + '"';
+    const starts = [lines.length, leaders.length];
     for (const run of p.runs as { cls: string; coordinates: number[][] }[]) {
       const rp = run.coordinates.map(P);
       if (rp.length < 2) continue;
@@ -79,12 +81,21 @@ export function sweepLayer(c: any, V: any): string {
       const edge = Math.min(Math.abs(ux) > 1e-6 ? (bw / 2) / Math.abs(ux) : Infinity, Math.abs(uy) > 1e-6 ? (bh / 2) / Math.abs(uy) : Infinity) + 0.8 * k;
       if (len > edge) leaders += '<line x1="' + f1(ax) + '" y1="' + f1(ay) + '" x2="' + f1(bx + ux * edge) + '" y2="' + f1(by + uy * edge) + '" stroke="#666666" stroke-width="' + f1(0.65 * k) + '" stroke-linecap="round"/>';
     }
-    badges += '<g class="swbadge" data-seg="' + esc(p.code) + '"><rect x="' + f1(bx - bw / 2) + '" y="' + f1(by - bh / 2) + '" width="' + f1(bw) + '" height="' + f1(bh) + '" rx="' + f1(6.25 * k) + '" fill="' + p.color + '" stroke="#ffffff" stroke-width="' + f1(1.3 * k) + '"/>' +
+    badges += '<g class="swbadge" data-seg="' + esc(p.code) + '"' + attrs + '><rect x="' + f1(bx - bw / 2) + '" y="' + f1(by - bh / 2) + '" width="' + f1(bw) + '" height="' + f1(bh) + '" rx="' + f1(6.25 * k) + '" fill="' + p.color + '" stroke="#ffffff" stroke-width="' + f1(1.3 * k) + '"/>' +
       '<text x="' + f1(bx) + '" y="' + f1(by + 0.4 * k) + '" text-anchor="middle" dominant-baseline="central" font-size="' + f1(7.3 * k) + '" font-weight="700" fill="' + (p.labelInk || '#ffffff') + '">' + esc(p.code) + '</text><title>' + esc(p.code + ' ' + p.name + ' · sweep ' + p.sweep) + '</title></g>';
+    lines = lines.slice(0, starts[0]) + '<g' + attrs + '>' + lines.slice(starts[0]) + '</g>';
+    if (leaders.length > starts[1]) leaders = leaders.slice(0, starts[1]) + '<g' + attrs + '>' + leaders.slice(starts[1]) + '</g>';
   }
   for (const b of fc.properties.breaks as { coordinates: number[] }[]) {
     const [x, y] = P(b.coordinates);
-    dots += '<circle cx="' + f1(x) + '" cy="' + f1(y) + '" r="' + f1(2.6 * k) + '" fill="#222" stroke="#fff" stroke-width="' + f1(0.8 * k) + '"/>';
+    // A shared boundary dot fades only after every segment meeting there has been swept.
+    const same = (q: number[]) => Math.abs(q[0] - b.coordinates[0]) < 1e-7 && Math.abs(q[1] - b.coordinates[1]) < 1e-7;
+    const times = (fc.features as any[]).filter(ft => {
+      const cs = ft.geometry.coordinates as number[][];
+      return same(cs[0]) || same(cs[cs.length - 1]);
+    }).map(ft => cutMin(ft.properties.sweep)!);
+    const attrs = times.length ? ' data-sweep-at="' + Math.max(...times) + '" style="pointer-events:none"' : ' style="pointer-events:none"';
+    dots += '<circle ' + attrs + ' cx="' + f1(x) + '" cy="' + f1(y) + '" r="' + f1(2.6 * k) + '" fill="#222" stroke="#fff" stroke-width="' + f1(0.8 * k) + '"/>';
   }
-  return '<g class="sweeplayer" aria-label="Volunteer sweep segments" style="display:none">' + casing + lines + leaders + dots + badges + '</g>';
+  return '<g class="sweeplayer" aria-label="Volunteer sweep segments" style="display:none">' + lines + leaders + dots + badges + '</g>';
 }

@@ -14,7 +14,7 @@ function collect(z: Z, root: Element = z.g) {
   root.querySelectorAll<SVGGraphicsElement>(COUNTER).forEach((el) => {
     // skip anything already inside a counter-scaled group
     for (let p: Element | null = el.parentElement; p && p !== z.g; p = p.parentElement) if (seen.has(p)) return;
-    if (el.closest('g.layer[data-layer="topo"]')) return;
+    if (el.closest('g.layer[data-layer="topo"], g.sweeplayer')) return;
     seen.add(el);
     if (el.tagName === 'text' && el.querySelector('textPath')) { const t = el as SVGTextElement; z.texts.push({ el: t, fs: parseFloat(t.getAttribute('font-size') || '16'), sw: parseFloat(t.getAttribute('stroke-width') || '0') }); return; }
     let cx: number, cy: number;
