@@ -27,7 +27,8 @@ html body a.cal-sub:focus-visible{border-color:#2a2a2a;background:#f4f4f4;outlin
  html body .cv-savebtns a.cal-sub{flex:1 1 0;align-self:stretch;min-height:44px;font-size:14px;font-size:clamp(8px,calc((50cqw - 6px) / 10.78),14px)}
 }
 @media print{
- html body .pdfcal a.cal-sub{--cal-pad-y:.25em;--cal-pad-x:.45em;--cal-gap:.35em;--cal-border:.8pt;width:11.2em;min-height:2.1em;flex:0 1 auto;align-self:stretch}
+ html body .pdfcal a.cal-sub{--cal-pad-y:.25em;--cal-pad-x:.45em;--cal-gap:.35em;--cal-border:.8pt;width:12.7em;min-height:2.1em;flex:0 1 auto;align-self:stretch;break-inside:avoid}
+ html body .pdfcal a.cal-sub>.cal-sub-label{flex-wrap:nowrap;white-space:nowrap;overflow-wrap:normal}
  html body .cphead .pdfcal{height:auto;min-height:15.75px}
  html body .cphead .pdfcal a.cal-sub{min-height:2.1em}
 }
