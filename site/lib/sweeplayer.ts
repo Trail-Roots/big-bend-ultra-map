@@ -181,24 +181,27 @@ export function sweepLayer(c: any, V: any, access: string): string {
     }
   }
 
-  // A segment opens with the last aid station before its first pass, following the primary course
-  // (courses.order); segments used only by shorter races follow the first of those courses.
+  // All segments in a tier open together. The 100K outbound station order includes Contrabando,
+  // which is not an outbound cutoff checkpoint. Tier N opens with the station before station N.
+  const outbound = ['S/F', '1', '2', '3', '4', '5'];
   const firstStart = Math.min(...(c.courses.order as string[]).map(k => cutMin(c.courses.courses[k].start) ?? Infinity));
-  const openingFor = (code: string) => {
-    for (const k of c.courses.order as string[]) {
-      const first = courses[k]?.[code]?.[0]; if (!first) continue;
-      const mid = (first[0] + first[1]) / 2;
-      const stations = (c.cutoffs[k] ?? []).filter((q: any) => q.mile <= mid);
-      const station = stations[stations.length - 1]?.station;
-      if (!station) break;
-      const data = c.stations.stations[station];
-      if (station === 'S/F') return { station, at: Number.isFinite(firstStart) ? firstStart : null };
-      const hours = String(data?.hours ?? '');
+  const tierOpenings = new Map<number, { station: string; at: number | null }>();
+  for (let tier = 1; tier < outbound.length; tier++) {
+    const station = outbound[tier - 1];
+    let at: number | null = null;
+    if (station === 'S/F') at = Number.isFinite(firstStart) ? firstStart : null;
+    else {
+      const hours = String(c.stations.stations[station]?.hours ?? '');
       const m = hours.match(/^\s*(\d{1,2})(?::(\d{2}))?\s*([ap])(?:m)?\s*[-–—]/i);
-      const at = m ? (Number(m[1]) % 12 + (m[3].toLowerCase() === 'p' ? 12 : 0)) * 60 + Number(m[2] ?? 0) : null;
-      if (at === null) console.warn('[sweep] no opening time for station ' + station + ' (segment ' + code + ')');
-      return { station, at };
+      at = m ? (Number(m[1]) % 12 + (m[3].toLowerCase() === 'p' ? 12 : 0)) * 60 + Number(m[2] ?? 0) : null;
     }
+    if (at === null) console.warn('[sweep] no opening time for station ' + station + ' (tier ' + tier + ')');
+    tierOpenings.set(tier, { station, at });
+  }
+  const openingFor = (code: string) => {
+    const m = code.match(/^(\d+)[A-Z]+$/);
+    const opening = m ? tierOpenings.get(Number(m[1])) : undefined;
+    if (opening) return opening;
     console.warn('[sweep] no opening station for segment ' + code);
     return { station: '', at: null };
   };
