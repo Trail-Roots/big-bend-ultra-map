@@ -2615,7 +2615,13 @@
    "to": "Rincon Junction",
    "miles": 7.6,
    "pathType": "Foot + bike",
-   "sweep": "6:45 PM",
+   "sweep": {
+    "cutoff": {
+     "course": "100K",
+     "station": "4",
+     "visit": 1
+    }
+   },
    "color": "#7F0000",
    "labelInk": "#ffffff",
    "vertices": [

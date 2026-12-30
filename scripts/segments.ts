@@ -19,6 +19,13 @@ const features = def.segments.map((s: any) => {
   const coordinates = s.vertices.map(resolve);
   const runs = s.runs.map((r: any) => ({ cls: r.cls, miles: +len(coordinates.slice(r.from, r.to + 1)).toFixed(3), coordinates: coordinates.slice(r.from, r.to + 1) }));
   const { vertices, runs: _r, ...props } = s;
+  // A sweep may reference a station cutoff, resolved from the current course cutoff data.
+  if (s.sweep && typeof s.sweep === 'object') {
+    const ref = s.sweep.cutoff;
+    const visit = ref && (rd('content/cutoffs.json')[ref.course] ?? []).filter((q: any) => q.station === ref.station)[ref.visit - 1];
+    if (!visit || !/^\d{1,2}:\d{2} (AM|PM)$/.test(visit.cutoff)) throw new Error('[segments] unresolved sweep cutoff for ' + s.code);
+    props.sweep = visit.cutoff;
+  }
   return { type: 'Feature', properties: { ...props, runs }, geometry: { type: 'LineString', coordinates } };
 });
 const breaks = def.breaks.map((b: any) => ({ ...b, coordinates: resolve([b.course, b.index]) }));
