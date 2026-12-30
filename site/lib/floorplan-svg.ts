@@ -1,3 +1,4 @@
+import { addPacketPickupRoute } from "./floorplan-packet";
 import { convertRouteParking } from "./floorplan-nopark";
 import { northIcon } from './north';
 import { icon } from './icons';
@@ -34,6 +35,7 @@ function planEdits(svg: string) {
   if (!svg.includes(txtOld)) throw new Error('[floorplan] packet pickup label not found');
   svg = svg.replace(txtOld, '<g transform="matrix(1,0,0,1,400,736)">');
   svg = convertRouteParking(svg);
+  svg = addPacketPickupRoute(svg);
   return svg;
 }
 
