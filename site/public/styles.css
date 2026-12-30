@@ -1037,6 +1037,3 @@ svg.mainmap g.layer[data-layer="access"] g.sweeproute.sweep-pending>path{stroke-
 svg.mainmap g.sweeplayer g.swbadge,svg.mainmap g.sweeplayer g.sweepbreak,svg.mainmap g.sweeplayer g.swbadge *{opacity:1;filter:none}
 svg.mainmap .swbadge .sweep-closed,svg.mainmap .swbadge .sweep-waiting{display:none}
 svg.mainmap .swbadge[data-state="closed"] .sweep-closed,svg.mainmap .swbadge[data-state="pending"] .sweep-waiting{display:inline}
-.sweep-fade-note{visibility:hidden}
-html.sweepview .sweep-fade-note{visibility:visible}
-@media print{.sweep-fade-note{display:none}}
