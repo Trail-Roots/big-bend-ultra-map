@@ -452,20 +452,20 @@ function scrollToOverview(behavior: ScrollBehavior = 'smooth') {
   if (inEmbed) parent.postMessage({ type: 'bbu-scroll-to', top: 0, behavior }, '*');
   else window.scrollTo({ top: 0, behavior });
 }
-let navCalendarSelected = false;
 function syncNavToggles() {
   const flow = document.documentElement.classList.contains('sweepview');
-  const cal = document.querySelector<HTMLElement>('.vw')?.dataset.view === 'cal';
-  document.querySelector('.topnav a[href="#flow"]')?.classList.toggle('nav-toggle-on', flow);
-  document.querySelector('.topnav a[href="#calendar"]')?.classList.toggle('nav-toggle-on', !flow && cal && navCalendarSelected);
-  document.querySelector('.topnav a[href="#flow"]')?.setAttribute('aria-pressed', String(flow));
-  document.querySelector('.topnav a[href="#calendar"]')?.setAttribute('aria-pressed', String(!flow && cal && navCalendarSelected));
+  for (const [view, on] of [['calendar', !flow], ['flow', flow]] as const) {
+    const el = document.querySelector<HTMLElement>('.topnav .navsegments a[href="#' + view + '"]');
+    if (!el) continue;
+    el.classList.toggle('nav-toggle-on', on);
+    el.setAttribute('aria-checked', String(on));
+    el.tabIndex = on ? 0 : -1;
+  }
 }
 /** Flow view: the main map shows the volunteer sweep segments (same colours and codes as the PDF page). */
 function setSweepView(on: boolean) {
   document.documentElement.classList.toggle('sweepview', on);
   applyFlowView(on && !matchMedia('print').matches);
-  if (on) navCalendarSelected = false;
   syncNavToggles();
 }
 function exitFlowForOverview() {
@@ -473,7 +473,6 @@ function exitFlowForOverview() {
     setSweepView(false);
     setRaceView('cal');
   }
-  navCalendarSelected = false;
   syncNavToggles();
 }
 /** Scroll only as far as needed to bring the whole main map into view (never further down to the flow chart). */
@@ -514,7 +513,6 @@ function setRaceView(k: 'cal' | 'tl') {
   pg.dataset.view = k;
   document.getElementById('vw-cal')?.classList.toggle('on', k === 'cal');
   document.getElementById('vw-tl')?.classList.toggle('on', k === 'tl');
-  navCalendarSelected = k === 'cal';
   syncNavToggles();
   dispatchEvent(new Event('resize'));
 }
@@ -1064,6 +1062,25 @@ if (document.documentElement.classList.contains('embed') && parent !== window) {
     placeToggles();
     mobile.addEventListener('change', placeToggles);
   }
+  if (navToggles) {
+    navToggles.addEventListener('keydown', (e: KeyboardEvent) => {
+      const current = (e.target as Element).closest<HTMLAnchorElement>('.navsegments a');
+      if (!current) return;
+      if (e.key === ' ') {
+        e.preventDefault();
+        current.click();
+      } else if (['ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown', 'Home', 'End'].includes(e.key)) {
+        e.preventDefault();
+        const items = [...navToggles.querySelectorAll<HTMLAnchorElement>('.navsegments a')];
+        const index = items.indexOf(current);
+        const next = e.key === 'Home' ? 0 : e.key === 'End' ? items.length - 1 :
+          (index + (e.key === 'ArrowLeft' || e.key === 'ArrowUp' ? -1 : 1) + items.length) % items.length;
+        items[next].focus();
+        items[next].click();
+        if (matchMedia('(min-width:740px)').matches) items[next].focus({ preventScroll: true });
+      }
+    });
+  }
   if (nav) {
     let holdNav: string | null = null;
     nav.addEventListener('click', (e) => {
@@ -1083,16 +1100,8 @@ if (document.documentElement.classList.contains('embed') && parent !== window) {
       if (href === '#calendar' || href === '#flow' || href === '#distances' || href === '#stations') {
         e.preventDefault();
         if (href === '#calendar' || href === '#flow') {
-          if (a.classList.contains('nav-toggle-on')) {
-            setSweepView(false);
-            setRaceView('cal');
-            navCalendarSelected = false;
-            syncNavToggles();
-            holdNav = null;
-            markSitenav(null);
-            history.replaceState(null, '', location.pathname + location.search);
-            return;
-          }
+          const flow = document.documentElement.classList.contains('sweepview');
+          if ((href === '#flow') === flow) return;
           setRaceView(href === '#flow' ? 'tl' : 'cal'); setSweepView(href === '#flow');
         }
         else setSweepView(false);
