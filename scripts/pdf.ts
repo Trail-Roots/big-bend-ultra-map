@@ -5,6 +5,7 @@ import path from 'node:path';
 import { serveDist } from '../tools/serve';
 import * as mupdf from 'mupdf'; // PDF -> JPEG print images + text checks (WASM; no poppler / apt in CI)
 import { separateLinks } from './lib/separatelinks';
+import { fitPrintedCalendar } from './lib/printcal';
 import { placeSweepLabels, adjustSweepTaps, checkSweepLayout } from '../site/lib/sweepplace';
 const orient = (f: string) => { const d = mupdf.Document.openDocument(fs.readFileSync(f), 'application/pdf'), o: string[] = []; for (let i = 0; i < d.countPages(); i++) { const [x0, y0, x1, y1] = d.loadPage(i).getBounds(); o.push(x1 - x0 > y1 - y0 ? 'L' : 'P'); } return o; };
 const D = path.resolve(import.meta.dir, '..', 'dist'), OUT = path.join(D, 'big-bend-ultra-2027-map.pdf');
@@ -24,6 +25,8 @@ try {
     const png = /\.png($|\?)/i.test(im.currentSrc); im.srcset = ''; im.src = cv.toDataURL(png ? 'image/png' : 'image/jpeg', 0.8); await im.decode().catch(() => {}); } });
   // Volunteer Sweep Segments: place the aid-station / POI labels and separate overlapping map tap areas (same layout pass as the approved proposal)
   { const placed = await p.evaluate(placeSweepLabels); await p.evaluate(adjustSweepTaps); const chk: any = await p.evaluate(checkSweepLayout); console.log('sweep page labels', (placed as any[]).length, 'layout', JSON.stringify(chk)); if (chk.hits.length || chk.wrapped.length) throw new Error('[pdf] sweep page layout problem'); }
+  const clippedCalendar = await p.evaluate(fitPrintedCalendar);
+  if (clippedCalendar.length) throw new Error('[pdf] clipped calendar events: ' + clippedCalendar.join('; '));
   await p.pdf({ path: OUT, preferCSSPageSize: true, printBackground: true });
   // duplex: every race map must be a front (odd) page with its route list on the back. Race maps are landscape pages 2..6; if the first
   // lands on an even page, show the "intentionally left blank" page before it and render again

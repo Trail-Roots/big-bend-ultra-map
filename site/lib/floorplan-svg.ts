@@ -34,6 +34,10 @@ function planEdits(svg: string) {
   const txtOld = '<g transform="matrix(1,0,0,1,588,813)">';
   if (!svg.includes(txtOld)) throw new Error('[floorplan] packet pickup label not found');
   svg = svg.replace(txtOld, '<g transform="matrix(1,0,0,1,400,736)">');
+  const boundaryOld = '<g transform="matrix(0.785857,0.618408,-0.618408,0.785857,-395,1142)">';
+  if (!svg.includes(boundaryOld)) throw new Error('[floorplan] property boundary label not found');
+  // The parking view's bottom edge crosses this label. Place it horizontally beside the same boundary, fully inside the view.
+  svg = svg.replace(boundaryOld, '<g transform="matrix(1,0,0,1,-268,1130)">');
   svg = convertRouteParking(svg);
   svg = addPacketPickupRoute(svg);
   return svg;
