@@ -180,13 +180,25 @@ export function sweepLayer(c: any, V: any, access: string): string {
     }
   }
 
-  // All segments in a tier open together. The 100K outbound station order includes Contrabando,
-  // which is not an outbound cutoff checkpoint. Tier N opens with the station before station N.
-  const outbound = ['S/F', '1', '2', '3', '4', '5'];
+  // All segments in a tier open together, when the station preceding that tier's target
+  // on the actual 100K course opens. Tier 1 opens at the first race start.
+  const course: any[] = [...(c.cutoffs['100K'] ?? [])].sort((a: any, b: any) => a.mile - b.mile);
   const firstStart = Math.min(...(c.courses.order as string[]).map(k => cutMin(c.courses.courses[k].start) ?? Infinity));
   const tierOpenings = new Map<number, { station: string; at: number | null }>();
-  for (let tier = 1; tier < outbound.length; tier++) {
-    const station = outbound[tier - 1];
+  const tiers = new Set<number>((fc.features as any[]).map(f => Number(f.properties.code.match(/^(\d+)[A-Z]+$/)?.[1])).filter(Number.isInteger));
+  for (const tier of tiers) {
+    const target = course.findIndex(q => String(q.station) === String(tier));
+    let station = '';
+    if (tier === 1) station = course[0] ? String(course[0].station) : '';
+    else if (tier === 2) {
+      // Contrabando is visited on the 100K return. Tier 2 still opens with Waterhole (tier 1's target).
+      const waterhole = course.find(q => String(q.station) === '1');
+      station = waterhole ? String(waterhole.station) : '';
+    } else {
+      for (let i = target - 1; i >= 0; i--) {
+        if (String(course[i].station) !== String(tier)) { station = String(course[i].station); break; }
+      }
+    }
     let at: number | null = null;
     if (station === 'S/F') at = Number.isFinite(firstStart) ? firstStart : null;
     else {
