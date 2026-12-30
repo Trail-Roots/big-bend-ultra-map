@@ -11,8 +11,35 @@ export function greenParking(svg: string) {
   if (a < 0 || b < a) throw new Error('[floorplan] parking layer not found');
   const mid = svg.slice(a, b).replace(/rgb\(59,130,246\)/g, PARK_GREEN.fill).replace(/rgb\(29,78,216\)/g, PARK_GREEN.stroke);
   if (/59,130,246|29,78,216/.test(mid)) throw new Error('[floorplan] blue left in parking layer');
-  const out = svg.slice(0, a) + mid + svg.slice(b), o = out.indexOf('>', out.indexOf('<svg')) + 1;
+  let out = svg.slice(0, a) + mid + svg.slice(b), o = out.indexOf('>', out.indexOf('<svg')) + 1;
   // restricted-entry barricade drawn much thicker (Erik, Oct 23 2026): a stylesheet override in the display copy; the source drawing stays byte-identical
+/** Display-copy edits (sources/floorplan.svg stays byte-identical):
+ *  - drop-off zone label adds "No unattended vehicles"
+ *  - "Saturday Packet Pick Up" label + leader move up/left so they are fully inside the finish-area view
+ *  - no-parking signs on the parking shoulder, one parking space each side of where the race route crosses FM 170 */
+function planEdits(svg: string) {
+  const dropOld = '>drop-off zone only</text>';
+  if (!svg.includes(dropOld)) throw new Error('[floorplan] drop-off label not found');
+  svg = svg.replace(dropOld, '><tspan x="-69.766px" dy="-10px" font-size="13px">drop-off zone only</tspan><tspan x="-69.766px" dy="14px" font-size="12px">No unattended vehicles</tspan></text>');
+  const leadOld = '<g transform="matrix(0.605289,-0.621022,0.782985,0.577188,-155.537591,1115.252563)">';
+  if (!svg.includes(leadOld)) throw new Error('[floorplan] packet pickup leader not found');
+  // leader in the parent frame (translate 650,1650): from the courtyard's lower-left edge to the moved label
+  svg = svg.replace(leadOld, '<g data-packet-leader="1">');
+  const li = svg.indexOf('<g data-packet-leader="1">');
+  const lp = svg.indexOf('<path ', li);
+  const lpe = svg.indexOf('/>', lp) + 2;
+  svg = svg.slice(0, lp) + '<path d="M668,712L560,730" style="fill:none;fill-rule:nonzero;stroke:rgb(30,41,59);stroke-width:1.5px;"/>' + svg.slice(lpe);
+  const txtOld = '<g transform="matrix(1,0,0,1,588,813)">';
+  if (!svg.includes(txtOld)) throw new Error('[floorplan] packet pickup label not found');
+  svg = svg.replace(txtOld, '<g transform="matrix(1,0,0,1,400,736)">');
+  // no-parking signs: south parking shoulder of FM 170 beside the route crossing, one parking space (~16 units) each side of the route line
+  const sign = (x: number, y: number) => '<g class="route-nopark" transform="translate(' + x + ' ' + y + ') scale(0.5)"><circle cx="0" cy="0" r="18" style="fill:white;stroke:rgb(220,38,38);stroke-width:3.6px;"/><g transform="matrix(1,0,0,1,0,6)"><text x="-6.003px" y="0px" style="font-family:Helvetica;font-weight:700;font-size:18px;fill:rgb(30,41,59);">P</text></g><path d="M-12.5,-12.5L12.5,12.5" style="fill:none;fill-rule:nonzero;stroke:rgb(220,38,38);stroke-width:3.6px;stroke-linecap:round;"/></g>';
+  const close = svg.lastIndexOf('</svg>');
+  svg = svg.slice(0, close) + '<g id="route-crossing-no-parking">' + sign(976, 1974) + sign(1058, 1961) + '</g>' + svg.slice(close);
+  return svg;
+}
+
+  out = planEdits(out);
   return out.slice(0, o) + '<style>#Gate path{stroke-width:11px!important}#Gate path+path{stroke-width:7.5px!important;stroke-dasharray:8.5,8.5!important}#Gate path+path+path{stroke-dasharray:0,8.5,8.5,0!important}</style>' + out.slice(o);
 }
 type View = { x: number; y: number; w: number; h: number };

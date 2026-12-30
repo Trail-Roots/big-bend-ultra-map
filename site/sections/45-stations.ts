@@ -160,7 +160,7 @@ function longCut(t: string, k: string): string {
 /** one station's detail block: the web lightbox template body, or (print) the same block (photo / placeholder and coordinates link included) */
 export function stCard(c: Ctx, k: string, print = false) {
     const s = c.stations.stations[k], a = (amen as any)[k] ?? {}, LL = s.link_lonlat ?? s.lonlat, ll = `${LL[1].toFixed(6)},${LL[0].toFixed(6)}`, llTxt = `${LL[1].toFixed(5)}, ${LL[0].toFixed(5)}`; /* primary map link: ALWAYS coordinates, always visible (web + print) */
-    /* Timing: one sentence per event. Finish cutoffs at S/F say "finish cutoff" / "must finish"; aid stations say "must leave". */
+    /* Timing: one sentence per event. Finish cutoffs at S/F say "finish cutoff" / "must finish"; aid station cutoffs give the race, time and mile. */
     const open = openFromHours(s.hours);
     const opens = open ? `<p class="st-opens"><span class="stc-dot stc-dot-g" aria-hidden="true"></span> Opens ${esc(open.long)}</p>` : '';
     const cuts = c.courses.order.flatMap((r) => c.cutoffs[r].map((x, i) => ({ x, i })).filter(({ x }) => x.station === k).map(({ x, i }, j) => {
@@ -174,7 +174,7 @@ export function stCard(c: Ctx, k: string, print = false) {
         : kind === 'cutoff' && finish
           ? `${race} finish cutoff ${esc(time)} — runners must finish by this time`
           : kind === 'cutoff'
-            ? `${race} cutoff ${esc(time)} at mile ${esc(mile)} — runners must leave by this time`
+            ? `${race} cutoff ${esc(time)} at mile ${esc(mile)}`
             : `${race} at mile ${esc(mile)}`;
       // Righthand Shutup outbound rule: reuse the race calendar's wording (Erik, Dec 30 2026)
       const rhsEvent = k === '4' && r === '100K' && kind === 'cutoff' && j === 0 ? (c.calendar.events as any[]).find((e) => /\b100K Cutoff@Righthand Shutup Outbound/i.test(e.s)) : null;

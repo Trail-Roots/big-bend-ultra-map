@@ -32,6 +32,7 @@ jobs:
           key: tl-${{ hashFiles('scripts/timeline.ts', 'sources/results/**', 'content/courses.json', 'content/cutoffs.json', 'content/stations.json', 'content/profiles/**') }}
       - if: steps.tlcache.outputs.cache-hit != 'true'
         run: bun scripts/timeline.ts
+      - run: bun scripts/segments.ts
       - run: bun run site
       # PDF + print images + card thumbnails are deployed artifacts: reuse them when the built site is unchanged
       - id: pdfkey
