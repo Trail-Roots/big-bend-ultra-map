@@ -1,6 +1,9 @@
 // Browser-side label placement, tap-area adjustment and layout check for the Volunteer Sweep Segments page
 // (ported from the approved proposal renderer). scripts/pdf.ts evaluates these inside the page before printing.
 export const placeSweepLabels = () => {
+    // Preserve existing placements by measuring with the original text metrics.
+    const subtitleTexts=[...document.querySelectorAll<SVGTextElement>('.map-col g.place-text text')];
+    for(const t of subtitleTexts)t.style.setProperty('text-rendering','auto');
     const svg=document.querySelector<SVGSVGElement>('.map-col svg')!;
     const inv=svg.getScreenCTM()!.inverse();
     type B={x0:number;y0:number;x1:number;y1:number};
@@ -180,6 +183,7 @@ export const placeSweepLabels = () => {
     for(const g of groups){
       for(const line of [...g.querySelectorAll(':scope > line')])layer.insertBefore(line,g.closest('a')??g);
     }
+    for(const t of subtitleTexts)t.style.removeProperty('text-rendering');
     return report;
   };
 

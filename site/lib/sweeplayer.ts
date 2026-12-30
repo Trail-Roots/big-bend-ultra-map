@@ -244,8 +244,14 @@ export function sweepLayer(c: any, V: any, access: string): string {
     mask += '<path d="M' + pts.map(q => f1(q[0]) + ',' + f1(q[1])).join('L') + '" fill="none" stroke="#000" stroke-width="36" stroke-linecap="round" stroke-linejoin="round"/>';
     if (leaders.length > starts[1]) leaders = leaders.slice(0, starts[1]) + '<g class="sweep-leader" data-ax="' + f1(ax) + '" data-ay="' + f1(ay) + '"' + attrs + '>' + leaders.slice(starts[1]) + '</g>';
   }
+  const stationMarkers = (c.stations.order as string[]).map(sk => {
+    const s = c.stations.stations[sk], [sx, sy] = P(s.lonlat);
+    const radius = sk === 'S/F' ? Math.sqrt(2900 * 1.8) / 2 : s.spectator ? Math.sqrt(2000 * 1.8) / 2 : Math.sqrt(2000) / 2;
+    return { sx, sy, radius };
+  });
   for (const b of fc.properties.breaks as { coordinates: number[] }[]) {
     const [x, y] = P(b.coordinates);
+    if (stationMarkers.some(s => Math.hypot(s.sx - x, s.sy - y) <= s.radius)) continue;
     // A shared boundary dot fades only after every segment meeting there has been swept.
     const same = (q: number[]) => Math.abs(q[0] - b.coordinates[0]) < 1e-7 && Math.abs(q[1] - b.coordinates[1]) < 1e-7;
     const times = (fc.features as any[]).filter(ft => {

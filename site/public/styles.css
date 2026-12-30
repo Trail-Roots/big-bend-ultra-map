@@ -11,6 +11,8 @@
 body{margin:0;font-family:"DejaVu Sans",system-ui,sans-serif;color:var(--ink);background:var(--bg-page)}
 svg{font-family:"DejaVu Sans",sans-serif;display:block;width:100%;height:auto}
 svg .f-serif{font-family:"DejaVu Serif",Georgia,serif}
+/* Avoid rounded glyph advances in scaled SVG map subtitles. */
+svg.mainmap g.poilabel > text.f-serif + text.f-serif,svg.mainmap g.stlabel > text.f-sans,.swpage g.place-label[data-kind="poi"] g.place-text > text + text,.swpage g.place-label[data-kind="station"] g.place-text > text[font-family="DejaVu Sans"]{text-rendering:geometricPrecision;letter-spacing:normal;word-spacing:normal}
 svg .ln{fill:none;stroke-linejoin:round}
 svg .ln:not([stroke-dasharray]){stroke-linecap:round}
 svg .legend path{fill:none}
@@ -633,8 +635,6 @@ svg.mainmap.zreg g.legend,svg.mainmap.zreg g.layer[data-layer="park"] text{displ
   .rs-fr img{width:100%;height:100%;object-fit:cover}.rs-empty span{font-size:8pt;color:#999}
   body.printone .ixe.off{display:none}
 }
-.lodgeprint{display:none}
-@media print{.pg1 .hdr .lodgeprint{display:block;margin:.02in 0 0;font:400 7.5pt system-ui,sans-serif;color:#777}.pg1 .hdr .lodgeprint a{color:inherit;text-decoration:none}}
 a.vw-plan{text-decoration:none}
 @media print{.rs-jx{display:block;width:7pt;height:7pt;background:#fff;border:1.5pt solid #2a2a2a;transform:rotate(45deg)}.ixu{font-size:9pt;margin-top:0}} /* junction: plain open diamond (link to its photos), no codes */
 @media print{.rs-dir{font-size:6.8pt;color:#888}.ixe h3{font-size:9.5pt;margin:0 0 1pt}.ixu{font-size:7pt;margin:0 0 1pt;color:#888}.ixu .ixhow{color:#777}.ixph{margin-top:3pt}}

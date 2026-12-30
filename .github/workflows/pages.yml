@@ -36,7 +36,7 @@ jobs:
       - run: bun run site
       # PDF + print images + card thumbnails are deployed artifacts: reuse them when the built site is unchanged
       - id: pdfkey
-        run: echo "key=pdf-${{ hashFiles('dist/**') }}" >> "$GITHUB_OUTPUT"
+        run: echo "key=pdf-${{ hashFiles('dist/**', 'scripts/pdf.ts', 'scripts/lib/**', 'site/lib/sweepplace.ts') }}" >> "$GITHUB_OUTPUT"
       - id: pdfcache
         uses: actions/cache@v4
         with:

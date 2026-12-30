@@ -165,6 +165,12 @@ let jctSvg='', stationBreakSvg='', nearbyBreakSvg='';
 for(const loc of locations){
  if(loc.kind==='station')continue;
  const [x,y]=V.p(loc.coordinates) as [number,number];
+ const onStation=(stations.order as string[]).some(sk=>{
+  const s=stations.stations[sk],[sx,sy]=V.p(s.lonlat);
+  const radius=(sk==='S/F'?7.8:7)+(s.spectator?2.2:0);
+  return Math.hypot(sx-x,sy-y)<=radius;
+ });
+ if(onStation)continue;
  if(loc.kind==='poi'){
   jctSvg+='<circle class="segment-break place-marker poi-marker" data-map-link="'+esc(mapsUrl(loc.coordinates))+'" cx="'+f1(x)+'" cy="'+f1(y)+'" r="2.6" fill="#ffffff" stroke="#222222" stroke-width="1.1"/>';
  }else{
@@ -217,7 +223,8 @@ for(const poi of proposalPois){
   {text:data.title,size:T.title.size*LS,serif:true,italic:true,weight:600,color:T.title.color,halo:1.8},
   ...(poiNotes(labelFeature,pois)).map((n:any)=>({text:n.text,size:T.note.size*LS,serif:true,italic:true,weight:400,color:T.note.color,halo:1.6}))
  ];
- if(poi.id==='rincon')jctSvg+='<circle class="place-marker poi-marker" cx="'+f1(x)+'" cy="'+f1(y)+'" r="2.6" fill="#ffffff" stroke="#222222" stroke-width="1.1"/>';
+ const rinconOnStation=(stations.order as string[]).some(sk=>{const s=stations.stations[sk],[sx,sy]=V.p(s.lonlat);return Math.hypot(sx-x,sy-y)<=(sk==='S/F'?7.8:7)+(s.spectator?2.2:0);});
+ if(poi.id==='rincon'&&!rinconOnStation)jctSvg+='<circle class="place-marker poi-marker" cx="'+f1(x)+'" cy="'+f1(y)+'" r="2.6" fill="#ffffff" stroke="#222222" stroke-width="1.1"/>';
  const label=labelBlock(lines,x,y,3.15,'poi');
  poiSvg+=poi.id==='rincon'?label:mapLink(poi.coordinates,poi.name,label);
 }
@@ -478,7 +485,8 @@ const css = `  .swpage, .swpage *{ box-sizing: border-box; margin: 0; padding: 0
     display: flex; flex-direction: column;
   }
   .swpage .map-col svg{ width: 342pt; height: 570pt; display: block; }
-  .swpage .map-col{ justify-content: flex-start; }
+    .swpage g.place-label[data-kind="poi"] g.place-text > text + text,.swpage g.place-label[data-kind="station"] g.place-text > text[font-family="DejaVu Sans"]{text-rendering:geometricPrecision;letter-spacing:normal;word-spacing:normal}
+.swpage .map-col{ justify-content: flex-start; }
   .swpage .map-col{ flex: 0 0 321pt; }
   .swpage .map-col svg{ width: 321pt; height: 535pt; }
   .swpage .map-cap{
