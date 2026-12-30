@@ -296,7 +296,7 @@ svg.st-badge{width:56px;height:56px;flex:none;overflow:visible}
 .am-y .amv{background:#2f8f46;color:#fff}.am-n .amv{background:#c62828;color:#fff}.am-u .amv{background:var(--bg-hover);color:#555;border:1px solid var(--line)}.am em{color:#666;font-style:normal;font-size:.75rem}.am-n em{color:#888}
 .st-cuts{border-collapse:collapse;font-size:.9rem}.st-cuts th{text-align:left;padding:2px 10px 2px 0;font-weight:700}.st-cuts td{padding:2px 0}.cutv{margin-right:10px;white-space:nowrap}.cutv small{color:#777}
 @media (max-width:699px){.st-grid,.st-info{grid-template-columns:1fr}.stbox .lb-body > *{padding:10px 12px}}
-a.stlink{color:inherit;text-decoration:none}@media screen{a.stlink{border-bottom:1px dotted #999;cursor:pointer}g.stpick,g.marker[data-station],g.pcall[data-st]{cursor:pointer}.stbox g.marker[data-station]:not(.msfig g.marker),.stbox g.pcall,.stbox a.stlink,.sec-stpages g.marker,.sec-stpages a.stlink,.st-badge g.marker{cursor:default!important;pointer-events:none}.stbox a.stlink,.sec-stpages a.stlink{border-bottom:0}}
+a.stlink{color:inherit;text-decoration:none}@media screen{a.stlink{border-bottom:1px dotted #999;cursor:pointer}g.stpick,g.marker[data-station],g.pcall[data-st],svg.mainmap g.stlabel[data-station]{cursor:pointer}.stbox g.marker[data-station]:not(.msfig g.marker),.stbox g.pcall,.stbox a.stlink,.sec-stpages g.marker,.sec-stpages a.stlink,.st-badge g.marker{cursor:default!important;pointer-events:none}.stbox a.stlink,.sec-stpages a.stlink{border-bottom:0}}
 /* race page heat map */
 .cpheat{margin:.5rem 0 0}.cpheat figcaption{font-size:.75rem;color:#666;margin-bottom:2px}.cpheat svg{width:100%;height:auto}
 @media screen and (min-width:1100px){html .sec-courses .coursepage .cpheat figcaption{font-size:calc(var(--S) * .008)}}

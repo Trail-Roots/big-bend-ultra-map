@@ -175,7 +175,7 @@ if (hdEl && prof) {
   // runner dots (one per simulated runner) on the main map
   const dotLayer = main.querySelector('g.layer[data-layer="dots"]');
   const dots2: { k: string; T: number; o: number; stop: number; c: SVGCircleElement; j: number; cv: any }[] = [];
-  if (dotLayer) for (const [k, C] of Object.entries(TM.courses) as [string, any][]) C.T.forEach((T: number, i: number) => { const c = el('circle', { r: 3.4, fill: HD.courses[k].color, stroke: '#fff', 'stroke-width': 0.9, style: 'display:none' }, dotLayer) as SVGCircleElement; dots2.push({ k, T, o: C.off?.[i] ?? 0, stop: C.stop[i], c, j: (dots2.length * 2.399) % 6.283, cv: C.curves[C.fit[i]] }); });
+  if (dotLayer) for (const [k, C] of Object.entries(TM.courses) as [string, any][]) C.T.forEach((T: number, i: number) => { const c = el('circle', { r: 3.4, fill: HD.courses[k].color, stroke: '#fff', 'stroke-width': 0.9, style: 'display:none;pointer-events:none' }, dotLayer) as SVGCircleElement; dots2.push({ k, T, o: C.off?.[i] ?? 0, stop: C.stop[i], c, j: (dots2.length * 2.399) % 6.283, cv: C.curves[C.fit[i]] }); });
   // leader = the course's eventual first finisher (fastest 2026 time), not whoever is in front right now: course-colour ring around their dot.
   // course record = a ghost runner at course-record pace: course-colour dot with a heavier dark ring. "You" = bib-lookup runner (black ring).
   const dupLead = new Set<number>(), leadRing: Record<string, SVGCircleElement> = {}, leadIdx: Record<string, number> = {}, recDot: Record<string, SVGGElement> = {};
@@ -594,7 +594,7 @@ if (document.documentElement.classList.contains('embed') && parent !== window) {
   document.addEventListener('click', (e) => { const t = e.target as Element; if (!(t instanceof Element)) return;
     if (t.closest('a.am-cal, a[href="#drop-bags"]')) return; // drop-bag links go to the calendar (handled below)
     const card = t.closest<HTMLElement>('.stcard-brief'); if (card?.dataset.station && !(t as Element).closest('a, details.am-more, summary, .am-more-body')) { openStation(card.dataset.station); history.replaceState(null, '', `#station-${encodeURIComponent(card.dataset.station)}`); return; }
-    const a = t.closest<Element>('g.stpick, a.stlink, g.marker[data-station], g.pcall[data-st]'); if (!a) return; const k = a.getAttribute('data-station') ?? a.getAttribute('data-st');
+    const a = t.closest<Element>('g.stpick, a.stlink, g.marker[data-station], g.pcall[data-st], svg.mainmap g.stlabel[data-station]'); if (!a) return; /* main-map station name labels open the station too */ const k = a.getAttribute('data-station') ?? a.getAttribute('data-st');
     const ms = a.closest<HTMLElement>('.msfig-here'); if (ms ? k === ms.dataset.here : a.closest('.lightbox.stbox, .sec-stpages, .st-badge')) return; /* never a station's own details; milestone strips there link to the OTHER stations */ if (!k) return;
     if (document.querySelector('svg.mainmap.panning')) return; e.preventDefault(); openStation(k); history.replaceState(null, '', `#station-${encodeURIComponent(k)}`); });
   // prev / next through the aid stations (S/F, 1..5) or the race pages (100K..10K), wrapping: buttons + Left / Right arrow keys
