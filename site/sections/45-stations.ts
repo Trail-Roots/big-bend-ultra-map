@@ -176,8 +176,11 @@ export function stCard(c: Ctx, k: string, print = false) {
           : kind === 'cutoff'
             ? `${race} cutoff ${esc(time)} at mile ${esc(mile)} — runners must leave by this time`
             : `${race} at mile ${esc(mile)}`;
+      // Righthand Shutup outbound rule: reuse the race calendar's wording (Erik, Dec 30 2026)
+      const rhsEvent = k === '4' && r === '100K' && kind === 'cutoff' && j === 0 ? (c.calendar.events as any[]).find((e) => /\b100K Cutoff@Righthand Shutup Outbound/i.test(e.s)) : null;
+      const rhsRule: string = rhsEvent ? (String(rhsEvent.d ?? '').split(/\n+|<br\s*\/?>/i).find((t: string) => t.trim().startsWith('Miss this cutoff and ')) ?? '').trim() : '';
       const dot = kind === 'start' ? '<span class="stc-dot stc-dot-g" aria-hidden="true"></span>' : kind === 'cutoff' ? '<span class="stc-dot stc-dot-r" aria-hidden="true"></span>' : '';
-      return `<li class="cutv${j ? '' : ' cut1'}${kind ? ' cut-' + kind : ''}" data-race="${esc(r)}"><span class="cutdot">${dot}</span><span class="cutline">${line}</span></li>`;
+      return `<li class="cutv${j ? '' : ' cut1'}${kind ? ' cut-' + kind : ''}" data-race="${esc(r)}"><span class="cutdot">${dot}</span><span class="cutline">${line}${rhsRule ? `<span class="cut-note">${esc(rhsRule)}</span>` : ''}</span></li>`;
     })).join('');
     const photo = a.photo ? `<img src="${esc(a.photo)}" alt="${esc(s.name)} aid station">` : `<div class="ph-empty">${icon('pin')}<span>Photo coming soon</span></div>`;
     const title = (print || k === 'S/F') ? s.name : `${k} · ${s.name}`;
