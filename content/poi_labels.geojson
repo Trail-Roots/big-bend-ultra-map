@@ -52,6 +52,54 @@
      29.411879
     ]
    }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "poi": "burnt-camp",
+    "title": "Burnt Camp Trailhead",
+    "notes": [
+     {
+      "text": "trailhead parking"
+     }
+    ],
+    "align": "center",
+    "target": [
+     -103.826277,
+     29.464361
+    ]
+   },
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     -103.801338,
+     29.454709
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "poi": "pila-montoya-3",
+    "title": "Pila Montoya 3",
+    "notes": [
+     {
+      "text": "campsite"
+     }
+    ],
+    "align": "center",
+    "target": [
+     -103.85885745775455,
+     29.49182558150037
+    ]
+   },
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     -103.836919,
+     29.482653
+    ]
+   }
   }
  ]
 }

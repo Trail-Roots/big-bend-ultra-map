@@ -2,6 +2,7 @@ import { initZoom, zoomOf, zoomToBox } from './zoom';
 import { makeGlide, routeAt } from './glide';
 import { icon } from './lib/icons';
 import { placeTip } from './tip';
+import { leaderLine } from './lib/util';
 // race filter (checkboxes in the Map layers box): which races are shown
 const raceOn = (k: string) => !document.documentElement.dataset['off' + k.replace(/\W/g, '')];
 const allRaceKeys = () => [...new Set([...document.querySelectorAll<HTMLInputElement>('input[data-race]')].map((i) => i.dataset.race!))];
@@ -576,6 +577,72 @@ if (document.documentElement.classList.contains('embed') && parent !== window) {
         const clear = (c: number) => { const sp = span(c); if (!sp.length) return -1; let d = Infinity; for (const pt of sp) { for (const m of mks) d = Math.min(d, Math.hypot(pt[0] - m[0], pt[1] - m[1]) - RM - fs * 0.6); for (const b of obs) d = Math.min(d, rd(pt, b) - fs * 0.6); for (const o of placed) d = Math.min(d, Math.hypot(pt[0] - o[0], pt[1] - o[1]) - fs * 1.3); } return d; };
         let bc = -1, bd = -Infinity; if (L / 2 - tl / 2 >= bs && L / 2 + tl / 2 <= be && clear(L / 2) > 0) bc = L / 2; else for (let c = bs + tl / 2; c <= be - tl / 2 + 0.01; c += 6) { const d = clear(c); if (d > bd) { bd = d; bc = c; } }
         if (bc >= 0 && (bc === L / 2 || bd > 0)) { if (bc !== L / 2) tp.setAttribute('startOffset', bc.toFixed(1)); placed.push(...span(bc)); } else { t.remove(); } });
+      /* Remove new POI labels whose marker and position fall outside this station map before placing the others */
+      cl.querySelectorAll<SVGGElement>('g.poilabel[data-poi="burnt-camp"], g.poilabel[data-poi="pila-montoya-3"]').forEach((g) => {
+        const X = +g.dataset.ax!, Y = +g.dataset.ay!;
+        if (!(X >= vx && X <= vx + fw && Y >= vy && Y <= vy + fh)) g.remove();
+      });
+      /* Burnt Camp Trailhead and Pila Montoya 3: fully visible on station maps, moved inside the frame or left out */
+      cl.querySelectorAll<SVGGElement>('g.poilabel[data-poi="burnt-camp"], g.poilabel[data-poi="pila-montoya-3"]').forEach((g) => {
+        type B = { x0: number; y0: number; x1: number; y1: number };
+        const textBox = (t: SVGTextElement, src?: SVGTextElement | null): B => {
+          const X = +(t.getAttribute('x') || 0), Y = +(t.getAttribute('y') || 0), fs = +(t.getAttribute('font-size') || 20);
+          let w = (t.textContent || '').length * fs * 0.5;
+          try { const m = src?.getComputedTextLength(); if (m) w = m; } catch {}
+          const an = t.getAttribute('text-anchor'), x0 = an === 'middle' ? X - w / 2 : an === 'end' ? X - w : X;
+          return { x0, y0: Y - fs * 0.55, x1: x0 + w, y1: Y + fs * 0.55 };
+        };
+        const source = main.querySelector<SVGGElement>(`g.poilabel[data-poi="${g.dataset.poi}"]`);
+        const ts = [...g.querySelectorAll<SVGTextElement>('text')], sts = source ? [...source.querySelectorAll<SVGTextElement>('text')] : [];
+        const bs = ts.map((t, i) => textBox(t, sts[i]));
+        const shift = (b: B, dx: number, dy: number): B => ({ x0: b.x0 + dx, y0: b.y0 + dy, x1: b.x1 + dx, y1: b.y1 + dy });
+        const inside = (b: B, pad = 0) => b.x0 >= vx + pad && b.y0 >= vy + pad && b.x1 <= vx + fw - pad && b.y1 <= vy + fh - pad;
+        const overlap = (a: B, b: B, pad = 0) => Math.min(a.x1, b.x1 + pad) > Math.max(a.x0, b.x0 - pad) && Math.min(a.y1, b.y1 + pad) > Math.max(a.y0, b.y0 - pad);
+        const ax = +g.dataset.ax!, ay = +g.dataset.ay!;
+        if (bs.every((b) => inside(b))) return;
+        if (!(ax >= vx && ax <= vx + fw && ay >= vy && ay <= vy + fh)) { g.remove(); return; }
+        const obstacles: B[] = [{ x0: vx, y0: vy, x1: vx + 40, y1: vy + 40 }];
+        cl.querySelectorAll<SVGGElement>('g.stlabel, g.poilabel').forEach((o) => {
+          if (o === g) return;
+          const tr = /translate\(([-\d.]+)[ ,]+([-\d.]+)\)/.exec(o.getAttribute('transform') || '');
+          o.querySelectorAll<SVGTextElement>('text').forEach((t) => {
+            if (t.querySelector('tspan')) {
+              [...t.querySelectorAll<SVGTSpanElement>('tspan')].forEach((sp) => {
+                const fs = +(sp.getAttribute('font-size') || t.getAttribute('font-size') || 20), X = +(sp.getAttribute('x') ?? t.getAttribute('x') ?? 0), Y = +(sp.getAttribute('y') ?? t.getAttribute('y') ?? 0), w = (sp.textContent || '').length * fs * 0.5;
+                const an = sp.getAttribute('text-anchor') || t.getAttribute('text-anchor'), x0 = an === 'middle' ? X - w / 2 : an === 'end' ? X - w : X;
+                obstacles.push(shift({ x0, y0: Y - fs * 0.55, x1: x0 + w, y1: Y + fs * 0.55 }, tr ? +tr[1] : 0, tr ? +tr[2] : 0));
+              });
+            } else obstacles.push(shift(textBox(t), tr ? +tr[1] : 0, tr ? +tr[2] : 0));
+          });
+        });
+        mks.forEach((m) => obstacles.push({ x0: m[0] - 28, y0: m[1] - 28, x1: m[0] + 40, y1: m[1] + 28 }));
+        placed.forEach((q) => obstacles.push({ x0: q[0] - 10, y0: q[1] - 10, x1: q[0] + 10, y1: q[1] + 10 }));
+        cl.querySelectorAll<SVGGElement>('g.poilabel').forEach((o) => { const X = +o.dataset.ax!, Y = +o.dataset.ay!; if (o.dataset.ax && X >= vx && X <= vx + fw && Y >= vy && Y <= vy + fh) obstacles.push({ x0: X - 11, y0: Y - 11, x1: X + 11, y1: Y + 11 }); });
+        let best: [number, number] | null = null, bestScore = Infinity;
+        for (let dx = Math.ceil(vx - bs[0].x0); dx <= Math.floor(vx + fw - bs[0].x1); dx += 8) for (let dy = Math.ceil(vy - bs[0].y0); dy <= Math.floor(vy + fh - bs[bs.length - 1].y1); dy += 8) {
+          const moved = bs.map((b) => shift(b, dx, dy));
+          if (!moved.every((b) => inside(b, 5)) || moved.some((b) => obstacles.some((o) => overlap(b, o, 3)))) continue;
+          const cx = (moved[0].x0 + moved[0].x1) / 2, cy = (moved[0].y0 + moved[moved.length - 1].y1) / 2;
+          let score = Math.hypot(cx - ax, cy - ay);
+          if (score >= bestScore) continue;
+          for (const q of rp) if (moved.some((b) => q[0] > b.x0 - 5 && q[0] < b.x1 + 5 && q[1] > b.y0 - 5 && q[1] < b.y1 + 5)) score += 12;
+          const title = moved[0], ex = Math.max(title.x0, Math.min(ax, title.x1)), ey = ax < title.x0 || ax > title.x1 ? (title.y0 + title.y1) / 2 : ay < title.y0 ? title.y0 : title.y1;
+          for (let n = 1; n < 10; n++) {
+            const X = ex + (ax - ex) * n / 10, Y = ey + (ay - ey) * n / 10;
+            if (obstacles.some((o) => X > o.x0 && X < o.x1 && Y > o.y0 && Y < o.y1)) score += 8;
+          }
+          if (score < bestScore) { bestScore = score; best = [dx, dy]; }
+        }
+        if (!best) { g.remove(); return; }
+        const [dx, dy] = best;
+        ts.forEach((t) => { t.setAttribute('x', (+(t.getAttribute('x') || 0) + dx).toFixed(1)); t.setAttribute('y', (+(t.getAttribute('y') || 0) + dy).toFixed(1)); });
+        const b = shift(bs[0], dx, dy), my = (b.y0 + b.y1) / 2;
+        const sx = Math.max(b.x0, Math.min(ax, b.x1)), sy = ax < b.x0 || ax > b.x1 ? my : ay < b.y0 ? b.y0 : Math.max(...bs.map((q) => q.y1 + dy));
+        const old = g.querySelector('path.leader'), holder = document.createElementNS('http://www.w3.org/2000/svg', 'g');
+        holder.innerHTML = leaderLine(sx, sy, ax, ay, 0, 10.2);
+        old?.remove();
+        if (holder.firstChild) g.insertBefore(holder.firstChild, g.firstChild);
+      });
       /* other stations' labels: fully inside the frame or not drawn */
       /* other stations' markers: same rule (marker + its red cross badge, ~30 units around the centre) */ cl.querySelectorAll<SVGGElement>('g.stpick').forEach((g) => { if (g.dataset.station === k) return; const t = /translate\(([-\d.]+)[ ,]+([-\d.]+)\)/.exec(g.querySelector('g.marker')?.getAttribute('transform') || ''); if (t && (+t[1] - 30 < vx || +t[2] - 30 < vy || +t[1] + 30 > vx + fw || +t[2] + 30 > vy + fh)) g.remove(); });
       cl.querySelectorAll('g.stlabel').forEach((g) => { if (g === own) return; const b = lbox(g); if (b.x0 < vx || b.y0 < vy || b.x1 > vx + fw || b.y1 > vy + fh) g.remove(); }); cl.setAttribute('viewBox', `${vx} ${vy} ${2 * R} ${2 * hh * R}`); /* north arrow: top-left of the zoomed frame, same proportion as on the main map */ { const nG = cl.querySelector<SVGGElement>('g.north'), W0 = main.viewBox.baseVal.width, f = (2 * R) / W0, mt = /translate\(([-\d.]+)[ ,]+([-\d.]+)\)\s*scale\(([-\d.]+)/.exec(nG?.getAttribute('transform') || ''); if (nG && mt) { nG.setAttribute('transform', `translate(${(vx + +mt[1] * f).toFixed(1)} ${(vy + +mt[2] * f).toFixed(1)}) scale(${(+mt[3] * f).toFixed(4)})`); nG.parentNode!.appendChild(nG); /* solid white backing so the needle never disappears over route / roads (e.g. S/F) */ const bk = document.createElementNS('http://www.w3.org/2000/svg', 'rect'); bk.setAttribute('x', '-5'); bk.setAttribute('y', '-5'); bk.setAttribute('width', '38'); bk.setAttribute('height', '62'); bk.setAttribute('rx', '5'); bk.setAttribute('fill', '#fff'); nG.insertBefore(bk, nG.firstChild); } } /* no scale bar (same furniture as the race maps); at the main map's 1 mi bar the main map's zoom-dependent background trails (.bgtr) show here too (z1mi, same rule) */
