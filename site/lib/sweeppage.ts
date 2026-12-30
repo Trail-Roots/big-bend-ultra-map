@@ -2,7 +2,7 @@
 
 import fs from 'node:fs';
 import path from 'node:path';
-import { STATION_TPL, POI_TPL } from './labels';
+import { STATION_TPL, POI_TPL, poiNotes } from './labels';
 import { viewProjection, esc, f1, dash, station, poiDot, chaikin, simplifyPts, tireTrack, doubleTrack, STYLE } from './util';
 
 const ROOT = path.resolve(import.meta.dir, '../..');
@@ -206,22 +206,18 @@ if(rinconPoi){
  const [rx,ry]=V.p(rinconPoi.geometry.coordinates);
  mapTapSvg+=mapLink(rinconPoi.geometry.coordinates,'Rincon restroom',tap(rx,ry,14));
 }
-const proposalPoiSubtitles:Record<string,string>={
- 'burnt-camp':'Parking area · no aid',
- 'pila-montoya-3':'campsite · no aid'
-};
 const proposalPois:{id:string;name:string;coordinates:number[]}[]=[
  ...(rinconPoi?[{id:'rincon',name:'Rincon',coordinates:rinconPoi.geometry.coordinates}]:[]),
  ...(segsFC.properties.pois as {name:string;coordinates:number[]}[]).map(p=>({...p,id:p.name==='Burnt Camp Trailhead'?'burnt-camp':'pila-montoya-3'}))
 ];
 for(const poi of proposalPois){
  const [x,y]=V.p(poi.coordinates);
- const data=mainPois.find((f:any)=>f.properties.poi===poi.id)?.properties;
+ const labelFeature=mainPois.find((f:any)=>f.properties.poi===poi.id); const data=labelFeature?.properties;
  if(!data)throw new Error('Missing POI label data: '+poi.id);
  const T=POI_TPL;
  const lines:LabelLine[]=[
   {text:data.title,size:T.title.size*LS,serif:true,italic:true,weight:600,color:T.title.color,halo:1.8},
-  ...(data.notes??[]).map((n:any)=>({text:proposalPoiSubtitles[poi.id]??n.text,size:T.note.size*LS,serif:true,italic:true,weight:400,color:T.note.color,halo:1.6}))
+  ...(poiNotes(labelFeature,pois)).map((n:any)=>({text:n.text,size:T.note.size*LS,serif:true,italic:true,weight:400,color:T.note.color,halo:1.6}))
  ];
  if(poi.id==='rincon')jctSvg+='<circle class="place-marker poi-marker" cx="'+f1(x)+'" cy="'+f1(y)+'" r="2.6" fill="#ffffff" stroke="#222222" stroke-width="1.1"/>';
  const label=labelBlock(lines,x,y,3.15,'poi');

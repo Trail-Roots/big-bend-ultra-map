@@ -1,7 +1,8 @@
 // Standard label templates. Content (/content/station_labels.geojson, poi_labels.geojson) holds position,
 // alignment and text; styling + line layout live here so every station / POI label looks the same.
+// POI subtitles come only from the note field of /content/pois.geojson (sources/curated/pois.geojson).
 import { esc, f1, leaderLine } from './util';
-import type { Ctx, Feature } from './types';
+import type { Ctx, FC, Feature } from './types';
 
 export type Align = 'left' | 'right' | 'center';
 type Line = { text: string; size: number; serif: boolean; color: string; weight: number; italic: boolean; halo: number; cls?: string };
@@ -54,9 +55,16 @@ export function stationLabel(c: Ctx, f: Feature, p: (ll: [number, number]) => [n
   return `<g class="stlabel" data-station="${esc(q.station)}" data-ax="${f1(sx)}" data-ay="${f1(sy)}">${leader(boxes, sx, sy, radius(q.station))}${svg}</g>`;
 }
 
-export function poiLabel(f: Feature, p: (ll: [number, number]) => [number, number], targetR = 6) {
+export function poiNotes(f: Feature, pois: FC): { text: string; distance?: boolean }[] {
+  const q = f.properties, poi = pois.features.find((p) => p.properties.name === q.title);
+  if (!poi) throw new Error('Missing POI data: ' + q.title);
+  const note: string | undefined = poi.properties.note;
+  return [...(note ? [{ text: note }] : []), ...(q.notes ?? [])];
+}
+
+export function poiLabel(f: Feature, p: (ll: [number, number]) => [number, number], pois: FC, targetR = 6) {
   const T = POI_TPL, q = f.properties, [x, y] = p(f.geometry.coordinates);
-  const notes: { text: string; distance?: boolean }[] = q.notes ?? [];
+  const notes = poiNotes(f, pois);
   const lines: Line[] = [
     { text: q.title, size: T.title.size, serif: true, color: T.title.color, weight: 600, italic: true, halo: T.title.halo },
     ...notes.map((n) => ({ text: n.text, size: T.note.size, serif: true, color: T.note.color, weight: 400, italic: true, halo: T.note.halo, cls: n.distance ? 'dist' : '' })),

@@ -8,9 +8,6 @@
     "title": "Sauceda",
     "notes": [
      {
-      "text": "ranger station"
-     },
-     {
       "text": "(64m / ~2.50h to/from S/F)",
       "distance": true
      }
@@ -34,11 +31,7 @@
    "properties": {
     "poi": "rincon",
     "title": "Rincon",
-    "notes": [
-     {
-      "text": "restroom · no aid"
-     }
-    ],
+    "notes": [],
     "align": "center",
     "target": [
      -103.855581,
@@ -58,11 +51,7 @@
    "properties": {
     "poi": "burnt-camp",
     "title": "Burnt Camp Trailhead",
-    "notes": [
-     {
-      "text": "Parking area"
-     }
-    ],
+    "notes": [],
     "align": "center",
     "target": [
      -103.826277,
@@ -82,11 +71,7 @@
    "properties": {
     "poi": "pila-montoya-3",
     "title": "Pila Montoya 3",
-    "notes": [
-     {
-      "text": "campsite"
-     }
-    ],
+    "notes": [],
     "align": "center",
     "target": [
      -103.85885745775455,
