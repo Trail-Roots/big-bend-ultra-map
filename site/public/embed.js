@@ -231,7 +231,7 @@
         var unit = e.deltaMode === 1 ? 16 : e.deltaMode === 2 ? innerHeight : 1;
         e.preventDefault();
         cancelScrollCorrection();
-        window.scrollBy({top:e.deltaY * unit,behavior:'auto'});
+        window.scrollBy({top:e.deltaY * unit,behavior:'instant'}); /* 'auto' would follow the host's scroll-behavior:smooth (Squarespace) and fast wheel steps would cut each other short */
       }, {passive:false});
       mirrorRender();
       var loaded = function() {

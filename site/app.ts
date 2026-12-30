@@ -131,7 +131,7 @@ if (hdEl && prof) {
     box.setAttribute('x', String(bb.x - 5)); box.setAttribute('y', String(Math.min(bb.y, 13 - 7 - BH / 2) - 4)); box.setAttribute('width', String(bb.width + 10)); box.setAttribute('height', String(Math.max(bb.height, rows.length * LH) + 6));
     placeTip(prof, tipG, px, py ?? 20);
   };
-  prof.style.touchAction = 'none'; prof.style.cursor = 'crosshair';
+  prof.style.touchAction = 'pan-y'; /* vertical swipes still scroll the page (touch-action:none trapped them); horizontal drags still scrub */ prof.style.cursor = 'crosshair';
   // ---- race pages: each race's own elevation chart drives ONE tracking point on that race page's map; readout = distance, elevation,
   // gain so far and the pace needed for the next cutoff (as on the main chart) ----
   document.querySelectorAll<SVGSVGElement>('svg.cprofile').forEach((cp) => {
