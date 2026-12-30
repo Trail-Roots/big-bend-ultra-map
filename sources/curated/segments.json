@@ -2617,11 +2617,12 @@
    "pathType": "Foot + bike",
    "sweep": {
     "cutoff": {
-     "course": "100K",
-     "station": "4",
+     "course": "55K",
+     "station": "2",
      "visit": 1
     }
    },
+   "traversal": "forward-from-start",
    "color": "#7F0000",
    "labelInk": "#ffffff",
    "vertices": [
@@ -4027,7 +4028,13 @@
    "to": "Fresno Canyon Rd Jct",
    "miles": 2.64,
    "pathType": "Foot + bike",
-   "sweep": "3:30 PM",
+   "sweep": {
+    "cutoff": {
+     "course": "55K",
+     "station": "2",
+     "visit": 1
+    }
+   },
    "color": "#08306B",
    "labelInk": "#ffffff",
    "vertices": [
@@ -8178,7 +8185,7 @@
    "miles": 4.21,
    "pathType": "Foot + bike",
    "sweep": "11:00 PM",
-   "color": "#222222",
+   "color": "#2445F5",
    "labelInk": "#ffffff",
    "vertices": [
     [

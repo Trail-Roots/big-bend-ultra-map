@@ -1,4 +1,4 @@
-import { applyFlowView, placeSegmentLabels, restoreStationMap } from './flow';
+import { applyFlowView, restoreStationMap } from './flow';
 import { initZoom, zoomOf, zoomToBox } from './zoom';
 import { makeGlide, routeAt } from './glide';
 import { icon } from './lib/icons';
@@ -1109,9 +1109,3 @@ if (document.documentElement.classList.contains('embed') && parent !== window) {
 // Printing always uses the normal course map; restore Flow afterwards.
 addEventListener('beforeprint', () => applyFlowView(false));
 addEventListener('afterprint', () => { if (document.documentElement.classList.contains('sweepview')) applyFlowView(true); });
-addEventListener('change', (e) => {
-  if ((e.target as Element).matches?.('input[data-race], input[data-race-all]')) setTimeout(() => {
-    document.querySelectorAll<SVGSVGElement>('svg.mainmap').forEach(placeSegmentLabels);
-  }, 0);
-});
-document.fonts?.ready.then(() => document.querySelectorAll<SVGSVGElement>('svg.mainmap').forEach(placeSegmentLabels));

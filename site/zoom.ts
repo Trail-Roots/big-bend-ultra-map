@@ -8,7 +8,7 @@ const Zs = new Map<SVGSVGElement, Z>();
 /** current zoom factor of an svg (1 when not zoomable) */
 export const zoomOf = (svg: Element | null) => (svg && Zs.get(svg as SVGSVGElement)?.k) || 1;
 
-const COUNTER = 'g.sweepbreak, g.rg-pt, g.marker, use.marker, path.arrow, g.stlabel, g.poilabel, g.turn, g.zoombox text, text';
+const COUNTER = 'g.swbadge, g.sweep-leader, g.sweepbreak, g.rg-pt, g.marker, use.marker, path.arrow, g.stlabel, g.poilabel, g.turn, g.zoombox text, text';
 function collect(z: Z, root: Element = z.g) {
   const seen = new Set<Element>();
   root.querySelectorAll<SVGGraphicsElement>(COUNTER).forEach((el) => {

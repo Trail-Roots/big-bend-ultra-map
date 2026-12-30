@@ -84,28 +84,3 @@ export function areaLabel(f: Feature, p: (ll: [number, number]) => [number, numb
   const ts = lines.map((l, i) => `<tspan x="${f1(x)}" y="${f1(y0 + i * T.size * T.lead)}">${esc(l)}</tspan>`).join('');
   return `<text class="arealabel f-serif" font-size="${T.size}" fill="${T.color}" opacity="${T.opacity}" font-style="italic" font-weight="400" text-anchor="middle" dominant-baseline="central" stroke="#ffffff" stroke-width="${T.halo}" paint-order="stroke" stroke-linejoin="round">${ts}</text>`;
 }
-
-
-/** Sweep segment labels use the aid-station title/subtitle template and the shared leader and anchor. */
-export function segmentLabel(p: { code: string; name: string; sweep: string; color: string }, anchor: [number, number], dir: [number, number], at: number, opening: { station: string; at: number | null }) {
-  const T = STATION_TPL, [ax, ay] = anchor;
-  const lines: Line[] = [
-    { text: p.code, size: T.name.size, serif: true, color: T.name.color, weight: 400, italic: false, halo: T.name.halo },
-    { text: 'Sweep ' + p.sweep, size: T.info.size, serif: false, color: T.info.color, weight: 400, italic: false, halo: T.info.halo },
-  ];
-  const leads = [0, T.name.size / 2 + T.gap + T.info.size / 2];
-  const { svg, boxes } = block(ax, ay, 'center', lines, leads);
-  const x1 = Math.max(...boxes.map(b => b.x1));
-  const r = 19;
-  const cx = Math.max(boxes[0].x1 + r + 5, x1 - r), cy = boxes[1].y0 - r - 3;
-  const closed = '<g class="sweep-closed" data-badge="closed"><circle cx="' + f1(cx) + '" cy="' + f1(cy) + '" r="' + r + '" fill="#b3261e" stroke="#fff" stroke-width="3"/>' +
-    '<path d="M' + f1(cx - 9) + ',' + f1(cy - 9) + 'L' + f1(cx + 9) + ',' + f1(cy + 9) + 'M' + f1(cx + 9) + ',' + f1(cy - 9) + 'L' + f1(cx - 9) + ',' + f1(cy + 9) + '" fill="none" stroke="#fff" stroke-width="5" stroke-linecap="round"/></g>';
-  const pending = '<g class="sweep-waiting" data-badge="not-open"><circle cx="' + f1(cx) + '" cy="' + f1(cy) + '" r="' + r + '" fill="#fff" stroke="#334155" stroke-width="3.5"/>' +
-    '<path d="M' + f1(cx) + ',' + f1(cy - 13) + 'V' + f1(cy) + 'L' + f1(cx + 10) + ',' + f1(cy + 6) + '" fill="none" stroke="#334155" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/></g>';
-  const dx = dir[0] < 0 ? -120 : 120, dy = (dir[1] || -1) * 55;
-  return '<g class="poilabel swbadge" data-state="open" data-seg="' + esc(p.code) + '" data-sweep-seg="' + esc(p.code) + '" data-sweep-at="' + at + '"' +
-    (opening.at !== null ? ' data-open-at="' + opening.at + '" data-open-station="' + esc(opening.station) + '"' : '') +
-    ' data-dir="' + dir.join(',') + '" data-ax="' + f1(ax) + '" data-ay="' + f1(ay) + '">' +
-    leader(boxes.map(b => ({ x0: b.x0 + dx, x1: b.x1 + dx, y0: b.y0 + dy, y1: b.y1 + dy })), ax, ay, 0) +
-    '<g class="swtext" transform="translate(' + dx + ' ' + dy + ')">' + svg + closed + pending + '</g><title>' + esc(p.code + ' ' + p.name + ' · sweep ' + p.sweep) + '</title></g>';
-}
