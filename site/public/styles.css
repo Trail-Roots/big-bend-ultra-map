@@ -1032,8 +1032,7 @@ ul.st-timing .cutv .cut-note{display:block;white-space:normal;overflow-wrap:anyw
 @media print{svg.mainmap g.sweeplayer{display:none!important}}
 
 svg.mainmap g.layer[data-layer="dots"],svg.mainmap g.layer[data-layer="dots"] circle,svg.mainmap g.layer[data-layer="dots"] g{pointer-events:none}
-svg.mainmap g.layer[data-layer="access"] g.sweeproute.swept{opacity:.6;filter:saturate(.85)}
-svg.mainmap g.layer[data-layer="access"] g.sweeproute.sweep-pending>path{stroke-width:var(--sweep-thin);stroke-opacity:.5}
+svg.mainmap g.layer[data-layer="access"] g.sweeproute.swept,svg.mainmap g.layer[data-layer="access"] g.sweeproute.sweep-pending{opacity:.6;filter:saturate(.85)}
 svg.mainmap g.sweeplayer g.swbadge,svg.mainmap g.sweeplayer g.sweepbreak,svg.mainmap g.sweeplayer g.swbadge *{opacity:1;filter:none}
 svg.mainmap .swbadge .sweep-closed,svg.mainmap .swbadge .sweep-waiting{display:none}
 svg.mainmap .swbadge[data-state="closed"] .sweep-closed,svg.mainmap .swbadge[data-state="pending"] .sweep-waiting{display:inline}

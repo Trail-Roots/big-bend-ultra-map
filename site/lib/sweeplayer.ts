@@ -107,7 +107,6 @@ function flowRoutes(c: any, V: any, fc: any, access: string) {
       const p = byCode.get(code), at = cutMin(p.sweep);
       if (at === null) throw new Error('[sweep] invalid sweep time for ' + code);
       el = el.replace(/\sstroke="[^"]*"/, () => ' stroke="' + p.color + '"');
-      el = el.replace('<path ', () => '<path style="--sweep-thin:' + (+((Number(tag.match(/\sstroke-width="([^"]*)"/)?.[1]) || 3) * .4).toFixed(2)) + 'px" ');
       result += '<g class="sweeproute" data-sweep-seg="' + esc(code) + '" data-sweep-at="' + at + '">' + el + '</g>';
     }
   }
