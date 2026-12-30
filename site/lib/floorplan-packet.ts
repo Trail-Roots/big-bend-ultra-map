@@ -10,7 +10,7 @@ const nums = (s: string) => (s.match(/[-+]?(?:\d*\.\d+|\d+)/g) || []).map(Number
 
 export function addPacketPickupRoute(svg: string): string {
   const building = get(svg, /<g id="main-building-assembly" transform="(matrix\(([^)]+)\))">([\s\S]*?)<g id="east-fenced-garden">/, 'building');
-  const transform = building[1], m = nums(building[2]), body = building[3];
+  const transform = building[1], body = building[3];
   const entrance = get(body, /<path d="(M[-\d.]+,-[\d.]+L[-\d.]+,[-\d.]+C[^"L]*L[^;"]*)"/, 'front entrance');
   // The front approach has two straight sides joined by a curve around the entrance.
   const curves = [...entrance[1].matchAll(/C([^CL]+)/g)].map(c => nums(c[1]));
@@ -32,12 +32,8 @@ export function addPacketPickupRoute(svg: string): string {
   const center = get(body, /<g id="courtyard-contoured-pathways">[\s\S]*?<circle cx="([^"]+)" cy="([^"]+)"/, 'courtyard center');
   const cx = +center[1], cc = +center[2];
 
-  const leader = nums(get(svg, /<g data-packet-leader="1">\s*<path d="([^"]+)"/, 'leader')[1]);
-  const det = m[0] * m[3] - m[1] * m[2];
-  const dx = leader[0] - m[4], dy = leader[1] - m[5];
-  const target: P = [(m[3] * dx - m[2] * dy) / det, (-m[1] * dx + m[0] * dy) / det];
-  // Continue across the rear band, stopping just short of the leader so the two lines remain distinct.
-  const end: P = [target[0] + 16, target[1] + 4];
+  // Pass to the right of the courtyard shrub and meet the back edge within the pathway.
+  const rearEndX = rearX + (Math.max(...rear) - Math.min(...rear)) / 4;
   const local = (p: P) => f(p[0]) + ',' + f(p[1]);
   const start: P = [entryX, top + 7];
   const pts = [
@@ -45,11 +41,11 @@ export function addPacketPickupRoute(svg: string): string {
     'L' + local([entryX, oy]),
     'C' + local([entryX, oy + 25]) + ' ' + local([frontX, frontY - 22]) + ' ' + local([frontX, frontY]),
     'C' + local([frontX - 6, cc - 22]) + ' ' + local([cx + 11.5, cc - 14]) + ' ' + local([cx + 11.5, cc]),
-    'C' + local([cx + 11.5, cc + 17]) + ' ' + local([rearX - 10, rearY - 18]) + ' ' + local([rearX, rearY]),
-    'C' + local([rearX + 1, rearY + 15]) + ' ' + local([rearX - 5, end[1]]) + ' ' + local([rearX - 18, end[1]]),
-    'L' + local(end),
+    'C' + local([cx + 13, cc + 12]) + ' ' + local([rearEndX, rearY - 27]) + ' ' + local([rearEndX, rearY - 14]),
+    'L' + local([rearEndX, rearY]),
   ].join(' ');
-  const arrow = 'M' + local([end[0] + 7, end[1] - 4.5]) + 'L' + local(end) + 'L' + local([end[0] + 7, end[1] + 4.5]);
+  const end: P = [rearEndX, rearY];
+  const arrow = 'M' + local([end[0] - 4.5, end[1] - 7]) + 'L' + local(end) + 'L' + local([end[0] + 4.5, end[1] - 7]);
   const color = 'rgb(51,65,85)';
   const route = '<g id="packet-pickup-walk" transform="matrix(1,0,0,1,650,1650)"><g transform="' + transform + '">' +
     '<path d="' + pts + '" style="fill:none;stroke:#fff;stroke-width:3.6;stroke-opacity:.65;stroke-linecap:round;stroke-linejoin:round;"/>' +
