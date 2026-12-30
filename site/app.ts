@@ -192,6 +192,8 @@ if (hdEl && prof) {
   const sweepMap: Record<string, Record<string, number[][]>> = JSON.parse(main.querySelector('#sweep-course-data')?.textContent || '{}');
   const sweepLabels = new Map<string, SVGElement>();
   main.querySelectorAll<SVGElement>('g.sweeplayer g.swbadge').forEach(e => sweepLabels.set(e.dataset.sweepSeg!, e));
+  const sweepLeaders = new Map<string, SVGElement>();
+  main.querySelectorAll<SVGElement>('g.sweeplayer g.sweep-leader').forEach(e => sweepLeaders.set(e.dataset.sweepSeg!, e));
   const sweepRoutes = new Map<string, SVGElement[]>();
   main.querySelectorAll<SVGElement>('g.sweeproute').forEach(e => {
     const code = e.dataset.sweepSeg!;
@@ -226,6 +228,8 @@ if (hdEl && prof) {
       if (label.dataset.state !== state) {
         label.dataset.state = state;
       }
+      const leader = sweepLeaders.get(code);
+      if (leader && leader.dataset.state !== state) leader.dataset.state = state;
       for (const route of sweepRoutes.get(code) ?? []) {
         if (route.dataset.state !== state) {
           route.dataset.state = state;
@@ -448,10 +452,27 @@ function scrollToOverview(behavior: ScrollBehavior = 'smooth') {
   if (inEmbed) parent.postMessage({ type: 'bbu-scroll-to', top: 0, behavior }, '*');
   else window.scrollTo({ top: 0, behavior });
 }
+let navCalendarSelected = false;
+function syncNavToggles() {
+  const flow = document.documentElement.classList.contains('sweepview');
+  const cal = document.querySelector<HTMLElement>('.vw')?.dataset.view === 'cal';
+  document.querySelector('.sitenav a[href="#flow"]')?.classList.toggle('nav-toggle-on', flow);
+  document.querySelector('.sitenav a[href="#calendar"]')?.classList.toggle('nav-toggle-on', !flow && cal && navCalendarSelected);
+}
 /** Flow view: the main map shows the volunteer sweep segments (same colours and codes as the PDF page). */
 function setSweepView(on: boolean) {
   document.documentElement.classList.toggle('sweepview', on);
   applyFlowView(on && !matchMedia('print').matches);
+  if (on) navCalendarSelected = false;
+  syncNavToggles();
+}
+function exitFlowForOverview() {
+  if (document.documentElement.classList.contains('sweepview')) {
+    setSweepView(false);
+    setRaceView('cal');
+  }
+  navCalendarSelected = false;
+  syncNavToggles();
 }
 /** Scroll only as far as needed to bring the whole main map into view (never further down to the flow chart). */
 function scrollToFitMainMap(behavior: ScrollBehavior = 'smooth') {
@@ -491,6 +512,8 @@ function setRaceView(k: 'cal' | 'tl') {
   pg.dataset.view = k;
   document.getElementById('vw-cal')?.classList.toggle('on', k === 'cal');
   document.getElementById('vw-tl')?.classList.toggle('on', k === 'tl');
+  navCalendarSelected = k === 'cal';
+  syncNavToggles();
   dispatchEvent(new Event('resize'));
 }
 function markSitenav(href: string | null) {
@@ -891,7 +914,7 @@ if (document.documentElement.classList.contains('embed') && parent !== window) {
   }, true);
   const fromHash = () => { const h = decodeURIComponent(location.hash); let m;
     if (h === '#drop-bags') goDropBags();
-    else if (h === '#overview') { setSweepView(false); markSitenav('#overview'); scrollToOverview(); }
+    else if (h === '#overview') { exitFlowForOverview(); markSitenav('#overview'); scrollToOverview(); }
     else if (h === '#calendar' || h === '#flow') { setRaceView(h === '#flow' ? 'tl' : 'cal'); setSweepView(h === '#flow'); markSitenav(h); if (h === '#flow') scrollToFitMainMap(); else { const box = document.getElementById('pb-cal'); if (box) scrollToTarget(box); } }
     else if (h === '#distances' || h === '#stations') { setSweepView(false); const el = document.getElementById(h.slice(1)); if (el) { markSitenav(h); scrollToTarget(el); } }
     else if (h === '#venue-map') { setSweepView(false); markSitenav(h); document.dispatchEvent(new Event('bbu-open-plan')); }
@@ -1035,7 +1058,7 @@ if (document.documentElement.classList.contains('embed') && parent !== window) {
       if (href === '#overview') {
         e.preventDefault();
         holdNav = '#overview';
-        setSweepView(false);
+        exitFlowForOverview();
         markSitenav('#overview');
         history.replaceState(null, '', href);
         scrollToOverview();

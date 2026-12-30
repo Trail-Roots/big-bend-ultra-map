@@ -616,3 +616,14 @@ const body = `  <div class="sheet">
   </div>`;
 return { css, body };
 }
+
+export function renderFlowSweepStyles(): string {
+  const { css } = renderSweepPage();
+  const rules: string[] = [];
+  for (const m of css.matchAll(/([^{}]+)\{([^{}]*)\}/g)) {
+    const kept = m[1].split(',').map(s => s.trim()).filter(s =>
+      /^\.swpage(?:\.vB)? (?:table|th|td|thead th|tbody td|tbody tr\.alt|\.c-(?:id|name|mi|time)|thead th\.c-mi|\.pill|\.sn)$/.test(s));
+    if (kept.length) rules.push(kept.map(s => '#pb-prof .flow-segments' + s.replace(/^\.swpage(?:\.vB)?/, '')).join(',') + '{' + m[2] + '}');
+  }
+  return '<style>@media screen{' + rules.join('\n') + '}</style>';
+}

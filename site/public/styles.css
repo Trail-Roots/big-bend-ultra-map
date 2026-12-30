@@ -1034,5 +1034,45 @@ ul.st-timing .cutv .cut-note{display:block;white-space:normal;overflow-wrap:anyw
 svg.mainmap g.layer[data-layer="dots"],svg.mainmap g.layer[data-layer="dots"] circle,svg.mainmap g.layer[data-layer="dots"] g{pointer-events:none}
 svg.mainmap g.layer[data-layer="access"] g.sweeproute.swept,svg.mainmap g.layer[data-layer="access"] g.sweeproute.sweep-pending{opacity:.6;filter:saturate(.85)}
 svg.mainmap g.sweeplayer g.swbadge,svg.mainmap g.sweeplayer g.sweepbreak,svg.mainmap g.sweeplayer g.swbadge *{opacity:1;filter:none}
+svg.mainmap g.sweeplayer g.swbadge[data-state="pending"] > rect,svg.mainmap g.sweeplayer g.swbadge[data-state="pending"] > text,svg.mainmap g.sweeplayer g.swbadge[data-state="closed"] > rect,svg.mainmap g.sweeplayer g.swbadge[data-state="closed"] > text,svg.mainmap g.sweeplayer g.sweep-leader[data-state="pending"] > line,svg.mainmap g.sweeplayer g.sweep-leader[data-state="closed"] > line{opacity:.6}
 svg.mainmap .swbadge .sweep-closed,svg.mainmap .swbadge .sweep-waiting{display:none}
 svg.mainmap .swbadge[data-state="closed"] .sweep-closed,svg.mainmap .swbadge[data-state="pending"] .sweep-waiting{display:inline}
+
+/* Flow view: runner charts above the segment list. Keep the elevation chart laid out to preserve the panel footprint. */
+#pb-prof .flow-segments{display:none}
+@media screen{
+  html.sweepview #pb-prof > svg.profile{visibility:hidden}
+  html.sweepview #pb-prof .flow-segments{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));align-items:start;gap:12px;position:absolute;inset:0;box-sizing:border-box;overflow-x:hidden;overflow-y:auto;overscroll-behavior:auto;background:#fff;font-family:"DejaVu Sans",system-ui,sans-serif;color:#222}
+  #pb-prof .flow-segments *{box-sizing:border-box;margin:0}
+  #pb-prof .flow-segments table{width:100%;min-width:0;max-width:100%;table-layout:fixed}
+  #pb-prof .flow-segments col{padding:0}
+  #pb-prof .flow-segments col.c-id,#pb-prof .flow-segments thead th.c-id,#pb-prof .flow-segments tbody td.c-id{width:25pt}
+  #pb-prof .flow-segments col.c-name{width:auto}
+  #pb-prof .flow-segments col.c-mi,#pb-prof .flow-segments thead th.c-mi,#pb-prof .flow-segments tbody td.c-mi{width:24pt}
+  #pb-prof .flow-segments col.c-time,#pb-prof .flow-segments thead th.c-time,#pb-prof .flow-segments tbody td.c-time{width:48pt;text-align:right}
+  #pb-prof .flow-segments .sn{overflow-wrap:break-word}
+  #pb-prof .flow-segments .pill{max-width:100%}
+}
+@media screen and (max-width:560px){
+  html.sweepview #pb-prof .flow-segments{grid-template-columns:minmax(0,1fr)}
+}
+@media screen and (max-width:1000px){
+  html.sweepview .sheet #pb-cal{order:1}
+  html.sweepview .sheet #pb-prof{order:2}
+}
+@media screen and (min-width:1001px) and (max-width:1099px){
+  html.sweepview .sheet #pb-cal{grid-column:2;grid-row:3}
+  html.sweepview .sheet #pb-prof{grid-column:2;grid-row:4}
+}
+
+/* Calendar and Flow view toggles. */
+@media screen{
+  .sitenav .navtoggles{display:inline-flex;align-items:center;flex:none;gap:4px;margin-left:2px;padding-left:10px;border-left:1px solid #ddd}
+  html body .sitenav .navtoggles a{box-sizing:border-box;height:29px;padding:3px 7px;border:1px solid #bdbdbd;border-radius:999px;background:#fff;color:var(--ink)}
+  html body .sitenav .navtoggles a:hover{background:#f4f4f4;border-color:#8a8a8a}
+  html body .sitenav .navtoggles a.nav-toggle-on{background:#2a2a2a;border-color:#2a2a2a;color:#fff;box-shadow:none}
+}
+@media screen and (max-width:739px){
+  .sitenav .navtoggles{display:flex;flex-direction:column;align-items:stretch;gap:4px;margin:4px 0 0;padding:6px 0 0;border-left:0;border-top:1px solid #ddd}
+  html body .sitenav .navtoggles a{height:auto;min-height:44px;padding:10px 12px}
+}
