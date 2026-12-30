@@ -398,6 +398,37 @@ function scrollToOverview(behavior: ScrollBehavior = 'smooth') {
   if (inEmbed) parent.postMessage({ type: 'bbu-scroll-to', top: 0, behavior }, '*');
   else window.scrollTo({ top: 0, behavior });
 }
+/** Flow view: the main map shows the volunteer sweep segments (same colours and codes as the PDF page). */
+function setSweepView(on: boolean) {
+  document.documentElement.classList.toggle('sweepview', on);
+  document.querySelectorAll<SVGGElement>('svg.mainmap g.sweeplayer').forEach((g) => { g.style.display = on ? '' : 'none'; });
+}
+/** Scroll only as far as needed to bring the whole main map into view (never further down to the flow chart). */
+function scrollToFitMainMap(behavior: ScrollBehavior = 'smooth') {
+  const map = document.querySelector<SVGElement>('svg.mainmap'); if (!map) return;
+  const nav = document.querySelector<HTMLElement>('.topnav');
+  const navH = nav?.offsetHeight || 0;
+  const mr = map.getBoundingClientRect();
+  const mapTop = mr.top + window.scrollY, mapBot = mr.bottom + window.scrollY;
+  let vh: number, visTop: number, visBottom: number;
+  if (inEmbed) {
+    vh = parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--host-vh')) * 100 || innerHeight;
+    visTop = Math.max(0, -hostTop);
+    // the host viewport bottom, in iframe coordinates (the iframe starts below the host header)
+    visBottom = inEmbed ? -hostTop + vh : 0;
+  } else { vh = innerHeight; visTop = window.scrollY; visBottom = visTop + vh; }
+  const gap = 8;
+  let target = visTop;
+  if (mapBot - mapTop + navH + gap <= visBottom - visTop) {
+    const hi = mapTop - navH - gap;      // largest scroll that keeps the map top below the nav
+    const lo = mapBot - visBottom + gap;        // smallest scroll that keeps the map bottom in view
+    if (visTop > hi) target = hi; else if (visTop < lo) target = lo;
+  } else target = mapTop - navH - gap;   // map taller than the view: align its top
+  target = Math.max(0, target);
+  if (Math.abs(target - visTop) < 2) return;
+  if (inEmbed) parent.postMessage({ type: 'bbu-scroll-to', top: target, behavior }, '*');
+  else window.scrollTo({ top: target, behavior });
+}
 function setRaceView(k: 'cal' | 'tl') {
   const pg = document.querySelector<HTMLElement>('.vw'); if (!pg) return;
   pg.dataset.view = k;
@@ -739,10 +770,10 @@ if (document.documentElement.classList.contains('embed') && parent !== window) {
   }, true);
   const fromHash = () => { const h = decodeURIComponent(location.hash); let m;
     if (h === '#drop-bags') goDropBags();
-    else if (h === '#overview') { markSitenav('#overview'); scrollToOverview(); }
-    else if (h === '#calendar' || h === '#flow') { setRaceView(h === '#flow' ? 'tl' : 'cal'); markSitenav(h); const box = document.getElementById('pb-cal'); if (box) scrollToTarget(box); }
-    else if (h === '#distances' || h === '#stations') { const el = document.getElementById(h.slice(1)); if (el) { markSitenav(h); scrollToTarget(el); } }
-    else if (h === '#venue-map') { markSitenav(h); document.dispatchEvent(new Event('bbu-open-plan')); }
+    else if (h === '#overview') { setSweepView(false); markSitenav('#overview'); scrollToOverview(); }
+    else if (h === '#calendar' || h === '#flow') { setRaceView(h === '#flow' ? 'tl' : 'cal'); setSweepView(h === '#flow'); markSitenav(h); if (h === '#flow') scrollToFitMainMap(); else { const box = document.getElementById('pb-cal'); if (box) scrollToTarget(box); } }
+    else if (h === '#distances' || h === '#stations') { setSweepView(false); const el = document.getElementById(h.slice(1)); if (el) { markSitenav(h); scrollToTarget(el); } }
+    else if (h === '#venue-map') { setSweepView(false); markSitenav(h); document.dispatchEvent(new Event('bbu-open-plan')); }
     else if (!h || h === '#') { markSitenav('#overview'); }
     else if ((m = /^#course-(.+)$/.exec(h))) openRace(m[1]);
     else if ((m = /^#station-(.+)$/.exec(h))) {
@@ -883,6 +914,7 @@ if (document.documentElement.classList.contains('embed') && parent !== window) {
       if (href === '#overview') {
         e.preventDefault();
         holdNav = '#overview';
+        setSweepView(false);
         markSitenav('#overview');
         history.replaceState(null, '', href);
         scrollToOverview();
@@ -890,13 +922,14 @@ if (document.documentElement.classList.contains('embed') && parent !== window) {
       }
       if (href === '#calendar' || href === '#flow' || href === '#distances' || href === '#stations') {
         e.preventDefault();
-        if (href === '#calendar' || href === '#flow') setRaceView(href === '#flow' ? 'tl' : 'cal');
+        if (href === '#calendar' || href === '#flow') { setRaceView(href === '#flow' ? 'tl' : 'cal'); setSweepView(href === '#flow'); }
+        else setSweepView(false);
         const id = href === '#calendar' || href === '#flow' ? 'pb-cal' : href.slice(1);
         const el = document.getElementById(id);
         holdNav = href;
         markSitenav(href);
         history.replaceState(null, '', href);
-        if (el) scrollToTarget(el);
+        if (href === '#flow') scrollToFitMainMap(); else if (el) scrollToTarget(el);
       }
     });
     const box = document.getElementById('pb-cal'), dist = document.getElementById('distances'), st = document.getElementById('stations');
@@ -953,4 +986,4 @@ if (document.documentElement.classList.contains('embed') && parent !== window) {
   if (blks.length) { fit(); addEventListener('load', fit, { once: true }); let t = 0; addEventListener('resize', () => { clearTimeout(t); t = setTimeout(fit, 120) as unknown as number; }); document.fonts?.ready.then(fit); } }
 
 // print: Operations (race-day timeline) goes last, as in the PDF; put back after printing
-{ const t = document.getElementById('timeline'), home = t?.nextSibling ?? null; if (t) { addEventListener('beforeprint', () => { t.parentElement!.appendChild(t); const r = document.getElementById('regional'); if (r) t.parentElement!.appendChild(r); }); /* regional map stays last, after Operations */ addEventListener('afterprint', () => t.parentElement!.insertBefore(t, home)); } }
+{ const t = document.getElementById('timeline'), home = t?.nextSibling ?? null; if (t) { addEventListener('beforeprint', () => { t.parentElement!.appendChild(t); const r = document.getElementById('regional'); if (r) t.parentElement!.appendChild(r); const sw = document.getElementById("sweep"); if (sw && r) r.before(sw); }); /* regional map stays last, after Operations; Volunteer Sweep Segments prints right before the regional map */ addEventListener('afterprint', () => t.parentElement!.insertBefore(t, home)); } }

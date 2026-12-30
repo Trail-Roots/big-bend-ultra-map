@@ -4,6 +4,8 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { serveDist } from '../tools/serve';
 import * as mupdf from 'mupdf'; // PDF -> JPEG print images + text checks (WASM; no poppler / apt in CI)
+import { separateLinks } from './lib/separatelinks';
+import { placeSweepLabels, adjustSweepTaps, checkSweepLayout } from '../site/lib/sweepplace';
 const orient = (f: string) => { const d = mupdf.Document.openDocument(fs.readFileSync(f), 'application/pdf'), o: string[] = []; for (let i = 0; i < d.countPages(); i++) { const [x0, y0, x1, y1] = d.loadPage(i).getBounds(); o.push(x1 - x0 > y1 - y0 ? 'L' : 'P'); } return o; };
 const D = path.resolve(import.meta.dir, '..', 'dist'), OUT = path.join(D, 'big-bend-ultra-2027-map.pdf');
 // PDF render is skipped when its inputs are unchanged (CI restores dist outputs from actions/cache; see .github/workflows/pages.yml)
@@ -13,12 +15,15 @@ try {
   await p.evaluate(() => document.fonts.ready); await p.emulateMedia({ media: 'print' });
   await p.evaluate(() => document.documentElement.classList.add('pdfgen')); // full print layout (the live page prints only a pointer to this PDF)
   // Operations (race-day timeline) prints last: move its section to the end of the page before rendering
-  await p.evaluate(() => { const t = document.getElementById('timeline'); if (t) t.parentElement!.appendChild(t); const r = document.getElementById('regional'); if (r) r.parentElement!.appendChild(r); const ix = document.querySelector('.ixsec'), sp = [...document.querySelectorAll('.stpage')].at(-1); if (ix && sp) { const h = document.createElement('div'); h.className = 'sec-courses ixhome'; (window as any).__ixBack = [ix.parentElement, ix.nextSibling]; ix.before(document.createComment('ix')); sp.after(h); h.appendChild(ix); } }); // Erik: intersections print right after the aid-station pages // regional map prints after Operations (last page)
+  await p.evaluate(() => { const t = document.getElementById('timeline'); if (t) t.parentElement!.appendChild(t); const r = document.getElementById('regional'); if (r) r.parentElement!.appendChild(r);
+  const ix = document.querySelector('.ixsec'), sp = [...document.querySelectorAll('.stpage')].at(-1); if (ix && sp) { const h = document.createElement('div'); h.className = 'sec-courses ixhome'; (window as any).__ixBack = [ix.parentElement, ix.nextSibling]; ix.before(document.createComment('ix')); sp.after(h); h.appendChild(ix); } const sw = document.getElementById('sweep'); if (sw && r) r.before(sw); }); // Volunteer Sweep Segments prints right before the regional map // Erik: intersections print right after the aid-station pages // regional map prints after Operations (last page)
   // photos: re-encode every raster <img> at 300 dpi of its printed size (JPEG q80; the sources are 1600 px phone shots) so the PDF does not carry full-res files
   await p.evaluate(async () => { for (const im of [...document.querySelectorAll<HTMLImageElement>('img')]) { const r = im.getBoundingClientRect(); if (!r.width || !im.naturalWidth || /\.svg($|\?)/.test(im.currentSrc)) continue;
     const s = Math.min(1, (r.width / 96 * 300) / im.naturalWidth, (r.height / 96 * 300) / im.naturalHeight); if (s > 0.95) continue;
     const cv = document.createElement('canvas'); cv.width = Math.round(im.naturalWidth * s); cv.height = Math.round(im.naturalHeight * s); cv.getContext('2d')!.drawImage(im, 0, 0, cv.width, cv.height);
     const png = /\.png($|\?)/i.test(im.currentSrc); im.srcset = ''; im.src = cv.toDataURL(png ? 'image/png' : 'image/jpeg', 0.8); await im.decode().catch(() => {}); } });
+  // Volunteer Sweep Segments: place the aid-station / POI labels and separate overlapping map tap areas (same layout pass as the approved proposal)
+  { const placed = await p.evaluate(placeSweepLabels); await p.evaluate(adjustSweepTaps); const chk: any = await p.evaluate(checkSweepLayout); console.log('sweep page labels', (placed as any[]).length, 'layout', JSON.stringify(chk)); if (chk.hits.length || chk.wrapped.length) throw new Error('[pdf] sweep page layout problem'); }
   await p.pdf({ path: OUT, preferCSSPageSize: true, printBackground: true });
   // duplex: every race map must be a front (odd) page with its route list on the back. Race maps are landscape pages 2..6; if the first
   // lands on an even page, show the "intentionally left blank" page before it and render again
@@ -61,7 +66,7 @@ const pdfText = (n?: number) => { const doc = mupdf.Document.openDocument(fs.rea
   if (files.length !== pages.length) throw new Error(`print images ${files.length} != pages ${pages.length}`);
   fs.writeFileSync(path.join(P, 'pages.json'), JSON.stringify(files.map((f, i) => ({ src: 'print/' + f, o: pages[i] }))));
   // expected page sequence (README): map | access + elevation | calendar | [blank] | 5 x (race map on an odd page + 1 route list page) | 2 plans | 6 station pages | intersections (omitted when no photos) | operations | regional
-  if (!/^PLPP?(LL){5}P{8,}LP$/.test(pages.join('')) || pages.map((x, i) => x === 'L' ? i + 1 : 0).filter(Boolean).slice(1, 11).filter((_, i) => i % 2 === 0).some((n) => n % 2 === 0)) throw new Error(`[pdf] page sequence ${pages.join('')} unexpected`);
+  if (!/^PLPP?(LL){5}P{8,}LLP$/.test(pages.join('')) || pages.map((x, i) => x === 'L' ? i + 1 : 0).filter(Boolean).slice(1, 11).filter((_, i) => i % 2 === 0).some((n) => n % 2 === 0)) throw new Error(`[pdf] page sequence ${pages.join('')} unexpected`);
   console.log('print images', files.length, pages.join('')); }
 // PDF check: every aid-station print page carries its visible primary coordinates link text ("Map: lat, lng")
 { const st = JSON.parse(fs.readFileSync(path.join(import.meta.dir, '../content/stations.json'), 'utf8')), txt = pdfText();
@@ -91,5 +96,7 @@ const pdfText = (n?: number) => { const doc = mupdf.Document.openDocument(fs.rea
     console.log("pdf intersections none (no photos yet)");
   } }
 // last, after all checks (they read the raw Chromium output)
+// Volunteer Sweep Segments page: keep neighbouring map links (different places) from overlapping
+{ const d = mupdf.Document.openDocument(fs.readFileSync(OUT), 'application/pdf'); let idx = -1; for (let i = 0; i < d.countPages(); i++) { const t = d.loadPage(i).toStructuredText().asText(); if (t.includes('Volunteer Sweep Segments')) idx = i; if (t.includes('Regional map') && idx >= 0 && i !== idx + 1) throw new Error('[pdf] sweep page is not right before the regional map'); } d.destroy(); if (idx < 0) throw new Error('[pdf] sweep page missing'); separateLinks(OUT, idx); console.log('pdf sweep page', idx + 1); }
 for (const f of fs.readdirSync(D).filter((f) => f.endsWith('.pdf'))) slim(path.join(D, f));
 console.log('pdf slimmed', (fs.statSync(OUT).size / 1024 / 1024).toFixed(2) + ' MB');

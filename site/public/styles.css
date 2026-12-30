@@ -1018,3 +1018,20 @@ ul.st-timing .cutv .cut-note{display:block;white-space:normal;overflow-wrap:anyw
   html body .cphead .pdfcal{position:absolute;left:0;bottom:0;height:15.75px;font-size:7pt;gap:4pt;margin:0}
   html body .cphead .pdfcal a.pdfcal-btn{height:100%;padding-top:0;padding-bottom:0;gap:3pt;padding-left:4pt;padding-right:4pt}
 }
+
+/* Volunteer Sweep Segments: PDF-only landscape page right before the regional map */
+@media screen{.sec-sweep{display:none!important}}
+@page psweep{size:letter landscape;margin:.28in}
+@media print{
+  html body .sec-sweep{break-before:page;page:psweep}
+  .sec-sweep .swpage{width:10.44in;height:7.94in;overflow:hidden;font-family:"DejaVu Sans",system-ui,sans-serif;color:#222;background:#fff;padding:0}
+  /* the main-map print rules make every .hdr absolute; the sweep header stays in normal flow above its table */
+  .sec-sweep .swpage .hdr{position:static;display:flex;width:auto;border-bottom:1.5pt solid #222;padding-bottom:6pt;margin:0 0 7pt;align-items:center}
+  .sec-sweep .swpage .hdr-left h1{white-space:nowrap}
+  .sec-sweep .swpage .hdr-left h1{margin:0;font-family:"DejaVu Sans",sans-serif;font-size:15pt;font-weight:700;letter-spacing:0;color:#222;line-height:1.2}
+  .sec-sweep .swpage .hdr-left .sub{font-size:8pt;color:#666;margin-top:1pt}
+  .sec-sweep .swpage .sheet{height:100%}
+}
+
+/* Volunteer sweep segments on the main map: website Flow view only, never in print */
+@media print{svg.mainmap g.sweeplayer{display:none!important}}

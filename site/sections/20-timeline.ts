@@ -25,9 +25,9 @@ export function renderViews(c: Ctx) {
   <div class="vw-pane vw-cal on" id="vw-cal">${renderCalendar(c)}</div>
   <div class="ui vw-pane vw-tl" id="vw-tl"><div class="vw-tlbox">${tlw}</div></div>
 </div>
-<dialog class="lightbox planbox" id="planbox" aria-label="Venue map"><button type="button" class="lb-close" aria-label="Close">${icon('x')}</button><div class="lb-body">
+<dialog class="lightbox planbox" id="planbox" aria-label="Parking"><button type="button" class="lb-close" aria-label="Close">${icon('x')}</button><div class="lb-body">
 <div class="plan pl-site" data-plan="site">
-<h3 class="pl-title">Venue map · Parking · Barton Warnock Visitor Center</h3>
+<h3 class="pl-title">Parking · Barton Warnock Visitor Center</h3>
 ${NOTICES}
 <section class="pl-block" id="plan-parking">${renderParkingViewer()}${PARK_LEG()}</section>
 </div></div></dialog>`;
