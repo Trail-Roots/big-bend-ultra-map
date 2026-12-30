@@ -187,8 +187,8 @@ if (hdEl && prof) {
     if (bi >= 0 && C.rec.year === 2026 && Math.abs(dots2[bi].T - C.rec.T) < 0.2) { dupLead.add(bi); leadIdx[k] = -1; } // same performance: course-record dot only
     const g = el('g', { style: 'display:none;pointer-events:none' + (dupLead.has(bi) ? '' : ';opacity:.22') /* course-record marker faded, unless the leader IS the course record (same runner) */ }, dotLayer) as SVGGElement; el('circle', { fill: 'none', stroke: '#111' }, g); el('circle', { fill: 'none', stroke: HD.courses[k].color }, g); el('circle', { fill: HD.courses[k].color, stroke: '#fff' }, g); recDot[k] = g;
   }
-  // Segment states come directly from the clock and the current simulated runner positions.
-  // Include runners that have not yet entered a segment, but only on the course each runner actually travels.
+  // Segment states come directly from the clock and simulated runner positions.
+  // Only runners physically on this segment at its sweep time can keep it open after that time.
   const sweepMap: Record<string, Record<string, number[][]>> = JSON.parse(main.querySelector('#sweep-course-data')?.textContent || '{}');
   const sweepLabels = new Map<string, SVGElement>();
   main.querySelectorAll<SVGElement>('g.sweeplayer g.swbadge').forEach(e => sweepLabels.set(e.dataset.sweepSeg!, e));
@@ -204,15 +204,19 @@ if (hdEl && prof) {
     if (t >= 0) for (const [code, label] of sweepLabels) if (t + 1e-6 >= +label.dataset.sweepAt!) due.add(code);
     if (due.size) for (const d of dots2) {
       const C = TM.courses[d.k], f = (t - C.start - d.o) / d.T;
-      if (f > 1) continue;
-      const mile = f < 0 ? 0 : effAt(d.cv, f);
+      if (f < 0 || f > 1) continue;
+      const mile = effAt(d.cv, f);
       if (d.stop >= 0 && mile >= d.stop) continue; // dropped at a cutoff
       const own = sweepMap[d.k]; if (!own) continue;
       for (const code of due) {
         if (waiting.has(code)) continue;
+        const cutoff = +sweepLabels.get(code)!.dataset.sweepAt!;
+        const atCutoff = (cutoff - C.start - d.o) / d.T;
+        if (atCutoff < 0 || atCutoff > 1) continue;
+        const startMile = effAt(d.cv, atCutoff);
+        if (d.stop >= 0 && startMile >= d.stop) continue;
         for (const [from, to] of own[code] ?? []) {
-          if (d.stop >= 0 && d.stop <= from) continue; // never enters this segment
-          if (mile < to) { waiting.add(code); break; }
+          if (startMile >= from && startMile < to && mile >= from && mile < to) { waiting.add(code); break; }
         }
       }
     }
