@@ -96,6 +96,7 @@ fs.writeFileSync(path.join(D, 'index.html'), html);
   fs.writeFileSync(path.join(D, 'profiles.json'), JSON.stringify(V)); console.log('profile variants', Object.keys(V).length); }
 console.log('index.html', (html.length / 1024).toFixed(0) + ' KB,', sections.length, 'sections:', sections.map((s) => s.meta.id).join(', '));
 fs.cpSync(path.join(here, 'public'), D, { recursive: true });
+{ const { CALENDAR_SUBSCRIBE_CSS } = await import('./lib/calendar-subscribe'); fs.appendFileSync(path.join(D, 'styles.css'), '\n/* Shared calendar subscription buttons */\n' + CALENDAR_SUBSCRIBE_CSS + '\n'); }
 // web: regional layer of the main map (lazy-loaded by zoom.ts when zooming out past the default frame)
 { const { regionFrag } = await import('./lib/regional'); const { viewProjection, SHEET } = await import('./lib/util'); const fig = ctx.layout.views.main.fig, W = fig[2] * SHEET.w, H = fig[3] * SHEET.h, V = viewProjection(ctx.layout.views.main, W, H), rb = ((html.match(/data-rbox="([^"]+)"/) || [])[1] || '').split(' ').map(Number), kmin = rb[4];
   if (!kmin) throw new Error('[regional] svg.mainmap data-rbox missing'); fs.writeFileSync(path.join(D, 'region.svg'), regionFrag(ctx, V.p, rb, W, H)); }

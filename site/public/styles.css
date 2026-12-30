@@ -237,7 +237,7 @@ html.embed,html.embed body,html.embed .sec.noprint{background:transparent!import
 @media screen and (max-width:699px){.cphead h2{font-size:1.35rem}}
 /* one icon set on every action button (site/lib/icons.ts); icons are web-only */
 svg.ic{width:1.15em;height:1.15em;flex:none;display:inline-block;vertical-align:-.2em;box-shadow:none;stroke-width:2}
-.cpbtns button,.cpbtns a,.cplinks a,.printctl a,.printctl button,.callinks a,.autoplay{display:inline-flex;align-items:center;gap:.35em}
+.cpbtns button,.cpbtns a,.cplinks a,.printctl a,.printctl button,.autoplay{display:inline-flex;align-items:center;gap:.35em}
 .zctl button,.fp-zoomctl button{display:inline-flex;align-items:center;justify-content:center}.zctl button svg.ic{width:15px;height:15px}.fp-zoomctl button svg.ic{width:15px;height:15px}
 .zctl button[data-z=reset]{visibility:visible!important}
 @media screen and (max-width:1099px){.cphead h2{white-space:normal}}
@@ -793,9 +793,6 @@ a.vw-plan{text-decoration:none}
   .cv-savelinks{display:flex;flex-direction:column;gap:6px;min-width:0}
   .cv-savehint{margin:0;font:650 12.5px/1.3 system-ui,sans-serif;color:#2a2a2a}
   .cv-savebtns{display:flex;gap:8px;min-width:0}
-  a.cv-save{flex:1 1 0;min-width:0;min-height:44px;box-sizing:border-box;display:inline-flex;align-items:center;justify-content:center;gap:6px;padding:8px 6px;border:1px solid #bdbdbd;border-radius:8px;background:#fff;color:#2a2a2a;text-decoration:none;font:650 14px/1.2 system-ui,sans-serif;text-align:center;overflow-wrap:anywhere}
-  a.cv-save:hover,a.cv-save:focus-visible{border-color:#2a2a2a;background:#f4f4f4;outline:none}
-  a.cv-save svg{width:18px;height:18px;flex:none}
   .vw-cal > .callinks,.calbox .callinks{display:none!important}
   /* row labels stay in the accessibility name; chips get the full width and pack evenly */
   .cv-flab{position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip:rect(0,0,0,0);clip-path:inset(50%);border:0}
@@ -1008,15 +1005,12 @@ ul.st-timing .cutv .cut-note{display:block;white-space:normal;overflow-wrap:anyw
 .pdfcal{display:none}
 @media print{
   html body .pdfcal{position:static;display:inline-flex;align-items:center;gap:6pt;margin:0;padding:0;white-space:nowrap;flex:none;box-sizing:border-box;vertical-align:middle;line-height:1;font:650 9pt/1 system-ui,sans-serif}
-  html body .pdfcal a.pdfcal-btn{display:inline-flex;align-items:center;justify-content:center;gap:4pt;box-sizing:border-box;width:10.8em;margin:0;padding:2.5pt 7pt;border:.8pt solid #bdbdbd;border-radius:5pt;background:#fff;color:#2a2a2a;text-decoration:none;font:650 1em/1.15 system-ui,sans-serif;white-space:nowrap;-webkit-print-color-adjust:exact;print-color-adjust:exact}
-  html body .pdfcal a.pdfcal-btn svg.ic{display:inline-block!important;width:1.15em!important;height:1.15em!important;flex:none;margin:0!important;color:inherit}
   html body .calbox .cv-title-row .pdfcal{margin-left:auto}
   html body .calbox .cv-pday{position:relative}
   html body .calbox .cv-pday .pdfcal{position:absolute;right:0;top:0;bottom:0;height:max-content;margin-block:auto}
   html body .pg1 .hdr .pdfcal-overview{display:flex;width:max-content;gap:8pt;margin-top:.14in;font-size:11pt}
   html body .cphead{position:relative}
   html body .cphead .pdfcal{position:absolute;left:0;bottom:0;height:15.75px;font-size:7pt;gap:4pt;margin:0}
-  html body .cphead .pdfcal a.pdfcal-btn{height:100%;padding-top:0;padding-bottom:0;gap:3pt;padding-left:4pt;padding-right:4pt}
 }
 
 /* Volunteer Sweep Segments: PDF-only landscape page right before the regional map */

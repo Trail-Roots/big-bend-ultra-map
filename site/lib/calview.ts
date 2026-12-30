@@ -7,6 +7,7 @@
 import type { Ctx } from './types';
 import { esc } from './util';
 import { icon } from './icons';
+import { calendarSubscribePair } from './calendar-subscribe';
 export const MINDUR = 30; // shortest drawn block (minutes) in the print grid
 const DOW = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'], MON = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
 /** day index relative to race day (0 = Sat Jan 17 2027) → "Sat, Jan 17" */
@@ -58,13 +59,11 @@ export function eventCat(s: string) {
   if (/^Registration\b/i.test(rest) || /^Reminder\b/i.test(rest) || /Packet Pickup/i.test(rest) || /Race Briefing/i.test(rest) || /Event FAQ/i.test(rest) || /Shakeout/i.test(rest)) return CAT_CHIPS[2];
   throw new Error('[calview] calendar event is not in Race day, Drop bags, or Info: ' + s);
 }
-const GCAL_HREF = 'https://calendar.google.com/calendar/u/0?cid=Njc1ZWZhYmI1ZmY0MDE1OTZlNDk5Mzg5YWRiNzdiZTU4YTUxODhkMWFkOTc1MjE1MzgxZDUzNjI1OWVlMTU0NkBncm91cC5jYWxlbmRhci5nb29nbGUuY29t';
-const ICAL_HREF = 'webcal://calendar.google.com/calendar/ical/675efabb5ff401596e499389adb77be58a5188d1ad975215381d536259ee1546%40group.calendar.google.com/public/basic.ics';
 /** Subscribe row under the calendar (desktop / print of the web page). On phones the same links sit in the calendar heading as large tap targets. */
-export const CAL_LINKS = `<div class="minilinks callinks"><span class="calnote">Save the race calendar to your phone (works offline):</span><a href="${GCAL_HREF}" target="_blank" rel="noopener" aria-label="Subscribe to the Race: Big Bend Ultra Google Calendar">${icon('calendar')}Google Calendar</a><a href="${ICAL_HREF}" aria-label="Subscribe in Apple Calendar (public calendar feed)">${icon('calendar')}Apple Calendar</a></div>`;
-const SAVE_LINKS = `<div class="cv-savelinks"><p class="cv-savehint">Save for offline access</p><div class="cv-savebtns"><a class="cv-save" href="${GCAL_HREF}" target="_blank" rel="noopener">${icon('calendar')}Google Calendar</a><a class="cv-save" href="${ICAL_HREF}">${icon('calendar')}Apple Calendar</a></div></div>`;
+export const CAL_LINKS = `<div class="minilinks callinks"><span class="calnote">Save the race calendar to your phone (works offline):</span>${calendarSubscribePair(true)}</div>`;
+const SAVE_LINKS = `<div class="cv-savelinks"><p class="cv-savehint">Save for offline access</p><div class="cv-savebtns">${calendarSubscribePair(true)}</div></div>`;
 /** Print-only subscription buttons. Only live subscriptions are offered, with no one-time download fallback. */
-export const CAL_PRINT_LINKS = (kind = '') => `<span class="pdfcal${kind ? ' pdfcal-' + kind : ''}"><a class="pdfcal-btn" href="${GCAL_HREF}" aria-label="Subscribe to the Race: Big Bend Ultra Google Calendar">${icon('calendar')}<span>Google Calendar</span></a><a class="pdfcal-btn" href="${ICAL_HREF}" aria-label="Subscribe in Apple Calendar (public calendar feed)">${icon('calendar')}<span>Apple Calendar</span></a></span>`;
+export const CAL_PRINT_LINKS = (kind = '') => `<span class="pdfcal${kind ? ' pdfcal-' + kind : ''}">${calendarSubscribePair(false)}</span>`;
 export function renderCalendar(c: Ctx) {
   const ev = (c.calendar.events as E[]).slice().sort((x, y) => x.a - y.a || x.s.localeCompare(y.s));
   const race = (s: string) => c.courses.order.find((k) => new RegExp(`\\b${k}\\b`).test(s));
