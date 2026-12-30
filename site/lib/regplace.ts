@@ -48,7 +48,7 @@ export class Space {
 export const pip = (p: Pt, r: Pt[]) => { let c = false; for (let i = 0, j = r.length - 1; i < r.length; j = i++) if ((r[i][1] > p[1]) !== (r[j][1] > p[1]) && p[0] < (r[j][0] - r[i][0]) * (p[1] - r[i][1]) / (r[j][1] - r[i][1]) + r[i][0]) c = !c; return c; };
 export const crosses = (a: Pt, b: Pt, lines: Pt[][]) => lines.some((l) => l.some((q, i) => i > 0 && segSeg(a, b, l[i - 1], q)));
 export type Lab = { id: string; w: number; h: number; req: boolean;
-  kind: 'point' | 'line' | 'area'; at: Pt; r?: number; own?: number; path?: Pt[]; t?: number; R?: number; domain?: Pt[][]; inside?: Pt[][]; lead?: boolean; lmax?: number; side?: 1 | -1; always?: boolean; outside?: Pt[][]; pref?: 'n' | 'sw'; grp?: string; tight?: boolean; near?: boolean; relax?: boolean; far?: boolean };
+  kind: 'point' | 'line' | 'area'; at: Pt; r?: number; own?: number; path?: Pt[]; t?: number; R?: number; domain?: Pt[][]; inside?: Pt[][]; lead?: boolean; lmax?: number; side?: 1 | -1; always?: boolean; outside?: Pt[][]; pref?: 'n' | 'sw'; grp?: string; tight?: boolean; near?: boolean; relax?: boolean; far?: boolean; alpineStack?: { w: number; h: number; use: () => void } };
 export type Placed = { id: string; box: Box; a: 'start' | 'end' | 'middle'; lead?: [Pt, Pt]; forced?: boolean; tp?: Pt[]; side?: number; noBox?: boolean };
 /** place labels in the given order; frame = allowed area; pad = clearance */
 export function place(sp: Space, labs: Lab[], frame: Box, pad: number) {
@@ -69,7 +69,77 @@ export function place(sp: Space, labs: Lab[], frame: Box, pad: number) {
           const q: Pt = [Math.max(b[0], Math.min(b[2], x)), Math.max(b[1], Math.min(b[3], y))], dq = Math.hypot(q[0] - x, q[1] - y) || 1, qq: Pt = [q[0] - (q[0] - x) / dq * pad, q[1] - (q[1] - y) / dq * pad];
           if (ok(b) && sp.leaderOk([x + vx * r0, y + vy * r0], qq, pad * 0.5, own) && (!strict || sp.crossN([x, y], qq, r0 + pad) === 0)) return { id: L.id, box: b, a, lead: [[x, y], qq] as [Pt, Pt] }; } } }
       return null; };
-    if (L.kind === 'point') {
+    if (L.kind === 'point' && L.id === 'Alpine') {
+      // Find the closest collision-free position for the town name itself.
+      const [x, y] = L.at, min = (L.r || 0) + pad * 1.5, step = Math.max(2, pad / 2);
+      const reach = pad * 18;
+      const nearest = (w: number, h: number, stacked = false): { p: Placed | null; dist: number } => {
+        let p: Placed | null = null, score = Infinity, bestDist = Infinity;
+        for (let left = x - w - reach; left <= x + reach; left += step) for (let top = y - h - reach; top <= y + reach; top += step) {
+          const b: Box = [left, top, left + w, top + h];
+          const qx = Math.max(b[0], Math.min(b[2], x)), qy = Math.max(b[1], Math.min(b[3], y));
+          const dist = Math.hypot(qx - x, qy - y);
+          if (dist < min || dist > reach) continue;
+          const cx = left + w / 2, cy = top + h / 2;
+          // Prefer the right and above when distances are similar.
+          const cost = dist + (cx < x ? pad * 0.6 : 0) + (cy > y ? pad * 0.6 : 0);
+          if (cost >= score || !inF(b) || inMx(b) || sp.hit(b, pad)) continue;
+          if (sp.crossN([x, y], [qx, qy], (L.r || 0) + pad) !== 0) continue;
+          const a: Placed['a'] = left >= x ? 'start' : left + w <= x ? 'end' : 'middle';
+          p = { id: L.id, box: b, a: stacked && left >= x ? 'start' : a };
+          score = cost; bestDist = dist;
+        }
+        return { p, dist: bestDist };
+      };
+      best = nearest(w, h).p;
+      const first = best;
+      if (L.alpineStack) {
+        const d = first ? Math.hypot(Math.max(first.box[0] - x, 0, x - first.box[2]), Math.max(first.box[1] - y, 0, y - first.box[3])) : Infinity;
+        // On narrow views, put the icons above the name so the name itself can sit beside the town.
+        if (d > pad * 5) {
+          const alt = nearest(L.alpineStack.w, L.alpineStack.h, true);
+          if (alt.p && alt.dist < d) {
+            best = alt.p;
+            L.w = L.alpineStack.w; L.h = L.alpineStack.h;
+            L.alpineStack.use();
+          }
+        }
+      }
+    } else if (L.kind === 'point' && L.id === 'hospital' && out.some((p) => p.id === 'Alpine')) {
+      const alpine = out.find((p) => p.id === 'Alpine')!, A = alpine.box, [x, y] = L.at;
+      const gap = pad * 1.05;
+      const candidates: Box[] = [];
+      // Keep the hospital information visually attached to the Alpine name where possible.
+      for (const align of [0, 0.5, 1]) {
+        const ax = A[0] + (A[2] - A[0] - w) * align;
+        candidates.push([ax, A[3] + gap, ax + w, A[3] + gap + h]);
+        candidates.push([ax, A[1] - gap - h, ax + w, A[1] - gap]);
+      }
+      let direct = candidates.find((b) => ok(b));
+      if (!direct) {
+        const step = Math.max(3, pad), reach = pad * 45;
+        let score = Infinity;
+        for (let left = x - w - reach; left <= x + reach; left += step) for (let top = y - h - reach; top <= y + reach; top += step) {
+          const b: Box = [left, top, left + w, top + h];
+          const qx = Math.max(b[0], Math.min(b[2], x)), qy = Math.max(b[1], Math.min(b[3], y));
+          const dist = Math.hypot(qx - x, qy - y);
+          if (dist < (L.r || 0) + pad || dist >= score) continue;
+          if (!inF(b) || inMx(b) || sp.hit(b, pad)) continue;
+          const leadEnd: Pt = [qx - (qx - x) / (dist || 1) * pad, qy - (qy - y) / (dist || 1) * pad];
+          if (sp.crossN([x, y], leadEnd, (L.r || 0) + pad) !== 0 || !sp.leaderOk([x, y], leadEnd, pad * 0.5, L.own ?? -1)) continue;
+          direct = b; score = dist;
+        }
+      }
+      if (direct) {
+        // If the hospital block touches the Alpine label, it needs no leader.
+        const dx = Math.max(A[0] - direct[2], direct[0] - A[2], 0), dy = Math.max(A[1] - direct[3], direct[1] - A[3], 0);
+        const qx = Math.max(direct[0], Math.min(direct[2], x)), qy = Math.max(direct[1], Math.min(direct[3], y)), dist = Math.hypot(qx - x, qy - y) || 1;
+        best = { id: L.id, box: direct, a: 'start' };
+        if (Math.hypot(dx, dy) > gap + 1 && dist > pad * 4) best.lead = [[x, y], [qx - (qx - x) / dist * pad, qy - (qy - y) / dist * pad]];
+      }
+    }
+    const regularDone = !!best && (L.id === 'Alpine' || L.id === 'hospital');
+    if (!regularDone && L.kind === 'point') {
       const [x, y] = L.at, r = (L.r || 0) + pad * 1.5;
       const C: [number, number, Placed['a']][] = [[x + r + w / 2, y, 'start'], [x - r - w / 2, y, 'end'], [x + r * 0.7 + w / 2, y - r * 0.7 - h / 2, 'start'], [x + r * 0.7 + w / 2, y + r * 0.7 + h / 2, 'start'], [x - r * 0.7 - w / 2, y - r * 0.7 - h / 2, 'end'], [x - r * 0.7 - w / 2, y + r * 0.7 + h / 2, 'end'], [x, y - r - h / 2, 'middle'], [x, y + r + h / 2, 'middle']]; if (L.pref === 'n') C.unshift(C.splice(6, 1)[0]); if (L.pref === 'sw') C.unshift(C.splice(5, 1)[0], C.splice(1, 1)[0]);
       if (!L.always) for (const [cx, cy, a] of C) { if (L.side && (a === 'middle' || (a === 'start') !== (L.side > 0))) continue; const b = mk(cx, cy); if (ok(b)) { best = { id: L.id, box: b, a }; break; } }

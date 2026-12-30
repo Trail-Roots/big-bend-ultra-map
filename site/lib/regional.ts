@@ -103,7 +103,7 @@ export function regionTop(c: Ctx, proj: P, o: { fs: number; sw: number; web: boo
   for (const f of towns) { const a = D(f.geometry.coordinates), r = fs * (BIG.includes(f.properties.name) ? 0.3 : 0.24), A = Out(a); own[f.properties.name] = sp.circ.push([a[0], a[1], r]) - 1;
     sym += grp(a, `<circle cx="${f1(A[0])}" cy="${f1(A[1])}" r="${f1(r)}" fill="#222" stroke="#fff" stroke-width="${f1(fs * 0.09)}"/>`, ' rg-town'); }
   const hosp = F.find((f) => f.properties.kind === 'hospital'), ha = D(hosp.geometry.coordinates), h = fs * 0.9;
-  /* hospital: no own marker; red cross + name + drive times ride in the Alpine label */
+  /* hospital: no own marker; red cross + name + drive times sit beside the Alpine label or in the nearby hospital block */
   // fuel (curated from OSM amenity=fuel): one pump per town that has fuel, beside the town marker (first free spot around it)
   const FUEL = new Set(F.filter((f) => f.properties.kind === 'fuel').map((f) => f.properties.town)); // fuel pump drawn inline beside these town names
   // airstrips: traced runway stays; a small plane icon sits beside it (first free spot perpendicular to the runway)
@@ -139,7 +139,16 @@ export function regionTop(c: Ctx, proj: P, o: { fs: number; sw: number; web: boo
   if (env.drives !== false) items.push(blk('sf', [...sfT, ...drives(F, 'S/F', ['Hospital', 'Sauceda', 'Lajitas', 'Terlingua', 'Study Butte', 'Presidio', 'Marfa', 'Alpine']).map(row)], { kind: 'point', at: sfa, r: env.marks.find((m) => Math.hypot(m[0] - sfa[0], m[1] - sfa[1]) < 2)?.[2] ?? fs, req: true, lead: true, lmax: 70 }, 2));
   const hospL = [T('Big Bend Regional', 0.8, { b: true, fill: '#a3201a' }), T('Medical Center', 0.8, { b: true, fill: '#a3201a' }), ...(env.drives === false ? [] : drives(F, 'Hospital', ['Sauceda', 'S/F']).flatMap((s) => s.split(': ').map((p, i) => i ? p : p + ':')).map(row))];
   for (const f of towns.filter((f) => !['Sauceda', 'Presidio', 'Redford'].includes(f.properties.name)).sort((a, b) => +BIG.includes(b.properties.name) - +BIG.includes(a.properties.name) || +(b.properties.name === 'Terlingua') - +(a.properties.name === 'Terlingua'))) { const n = f.properties.name, big = BIG.includes(n);
-    items.push(blk(n, [T(n, big ? 1.15 : 1.0, { b: big, fill: '#222', ic: [...(FUEL.has(n) ? ['fuel' as const] : []), ...(n === 'Alpine' ? ['hosp' as const] : [])] }), ...(n === 'Alpine' ? hospL : [])], { kind: 'point', at: D(f.geometry.coordinates), r: fs * (big ? 0.3 : 0.24), own: own[n], req: true, always: n !== 'Alpine', lmax: BELOW170.includes(n) ? 13 : n === 'Alpine' ? 14 : 8, near: BELOW170.includes(n), relax: BELOW170.includes(n), outside: BELOW170.includes(n) ? [n170] : undefined })); }
+    items.push(blk(n, [T(n, big ? 1.15 : 1.0, { b: big, fill: '#222', ic: [...(FUEL.has(n) ? ['fuel' as const] : []), ...(n === 'Alpine' ? ['hosp' as const] : [])] })], { kind: 'point', at: D(f.geometry.coordinates), r: fs * (big ? 0.3 : 0.24), own: own[n], req: true, always: n !== 'Alpine', lmax: BELOW170.includes(n) ? 13 : n === 'Alpine' ? 14 : 8, near: BELOW170.includes(n), relax: BELOW170.includes(n), outside: BELOW170.includes(n) ? [n170] : undefined })); }
+  { const i = items.findIndex((q) => q.id === 'Alpine'), a = items[i];
+    // Hospital details are a separate nearby block so the town name can sit beside its marker.
+    items.splice(i + 1, 0, blk('hospital', hospL, { kind: 'point', at: a.at, r: a.r, own: a.own, req: true, lmax: 14, near: true }));
+    const title = a.L[0], icons = [...(title.ic || [])];
+    if (icons.length) {
+      const stacked = [T('', 0.8, { ic: icons }), { ...title, ic: [] }];
+      a.alpineStack = { w: Math.max(...stacked.map(wOf)), h: stacked.reduce((sum, l) => sum + lh(l), 0), use: () => { a.L = stacked; } };
+    }
+  }
   { const f = F.find((f) => f.properties.kind === 'namedroad'); if (f) { const mk = (id: string, txt: string) => blk(id, [T(txt, 0.36, { i: true, fill: '#4a4a4a' })], { kind: 'line', at: [0, 0], path: ((p: Pt[]) => { /* the road is shorter than its name: extend both ends along the end tangents so the text can run past them */ const ex = (a: Pt, b: Pt): Pt => { const dx = a[0] - b[0], dy = a[1] - b[1], m = Math.hypot(dx, dy) || 1; return [a[0] + dx / m * fs * 3.2, a[1] + dy / m * fs * 3.2]; }; return [ex(p[0], p[Math.min(3, p.length - 1)]), ...p, ex(p.at(-1)!, p[Math.max(0, p.length - 4)])]; })(road(f)), t: 0.5, req: false, grp: 'ls', tight: true }); const rp = road(f), mid = rp[Math.floor(rp.length / 2)]; items.push(mk('lonestar', 'Lonestar Rd.'), mk('lonestar-s', 'Lonestar'), blk('lonestar-p', [T('Lonestar', 0.36, { i: true, fill: '#4a4a4a' })], { kind: 'point', at: mid, r: fs * 0.1, req: true, grp: 'ls', lmax: 4, near: true, pref: 'n' })); /* "Lonestar Rd." beside the road where it fits, else "Lonestar", else a point label with a short leader (north preferred) */ } }
   const cl: Pt[][] = []; for (const f of F.filter((f) => f.properties.kind === 'county')) for (const l of f.geometry.coordinates) cl.push(l.map(D));
   // each area label must lie wholly inside its own polygon (county rings built from the curated county lines, closed outside the map)
@@ -165,7 +174,7 @@ export function regionTop(c: Ctx, proj: P, o: { fs: number; sw: number; web: boo
     const nt = it.L.findIndex((l) => l.cls === 'rg-drive');
     if (it.cols === 2 && nt > 0) { const rows = it.L.slice(nt), half = Math.ceil(rows.length / 2), cw = Math.max(...rows.map(wOf)) + fs * 1.5; let y = b[1]; for (const l of it.L.slice(0, nt)) { const t0 = L0(a, [b[0], y + lh(l) / 2]); inner += tx(t0[0], t0[1], l, 'start'); y += lh(l); }
       rows.forEach((l, i) => { const q = L0(a, [b[0] + (i >= half ? cw : 0), y + lh(l) * ((i % half) + 0.5)]); inner += tx(q[0], q[1], l, 'start'); }); }
-    else { let y = b[1]; for (const l of it.L) { const iw = ICW(l), tw = wOf(l) - iw, x = p.a === 'start' ? b[0] : p.a === 'end' ? b[2] - iw : (b[0] + b[2]) / 2 - iw / 2, q = L0(a, [x, y + lh(l) / 2]); inner += tx(q[0], q[1], l, p.a);
+    else { let y = b[1]; for (const l of it.L) { const iw = ICW(l), tw = wOf(l) - iw, x = p.a === 'start' ? b[0] : p.a === 'end' ? b[2] - iw : (b[0] + b[2]) / 2 - iw / 2, q = L0(a, [x, y + lh(l) / 2]); if (l.plain) inner += tx(q[0], q[1], l, p.a);
       for (const [k, ic] of (l.ic || []).entries()) { const ex = (p.a === 'start' ? x + tw : p.a === 'end' ? x : x + tw / 2) + k * l.fs * 1.15, c = L0(a, [ex + l.fs * 0.6, y + lh(l) / 2]), t = l.fs * 0.9; inner += ic === 'fuel' ? `<g class="rg-fuel">${PUMP(c[0], c[1], t, fs * 0.04)}</g>` : `<g class="rg-hosp"><rect x="${f1(c[0] - t / 2)}" y="${f1(c[1] - t / 2)}" width="${f1(t)}" height="${f1(t)}" rx="${f1(t * 0.15)}" fill="#c4161c"/><path d="M${f1(c[0] - t * 0.28)},${f1(c[1])}h${f1(t * 0.56)}M${f1(c[0])},${f1(c[1] - t * 0.28)}v${f1(t * 0.56)}" stroke="#fff" stroke-width="${f1(t * 0.2)}"/></g>`; }
       y += lh(l); } }
     s += grp(a, inner, ' rg-lab', p.id); }
