@@ -1007,17 +1007,14 @@ ul.st-timing .cutv .cut-note{display:block;white-space:normal;overflow-wrap:anyw
 /* Print / PDF calendar subscription buttons; hidden on screen. */
 .pdfcal{display:none}
 @media print{
-  html body .pdfcal{position:static;display:inline-flex;align-items:center;gap:5pt;margin:0;padding:0;white-space:nowrap;flex:none;box-sizing:border-box;vertical-align:middle;line-height:1;font:650 9pt/1 system-ui,sans-serif}
-  html body .pdfcal a.pdfcal-btn{display:inline-flex;align-items:center;justify-content:center;gap:4pt;box-sizing:border-box;margin:0;padding:2.5pt 7pt;border:.8pt solid #bdbdbd;border-radius:5pt;background:#fff;color:#2a2a2a;text-decoration:none;font:650 1em/1.15 system-ui,sans-serif;white-space:nowrap;-webkit-print-color-adjust:exact;print-color-adjust:exact}
+  html body .pdfcal{position:static;display:inline-flex;align-items:center;gap:6pt;margin:0;padding:0;white-space:nowrap;flex:none;box-sizing:border-box;vertical-align:middle;line-height:1;font:650 9pt/1 system-ui,sans-serif}
+  html body .pdfcal a.pdfcal-btn{display:inline-flex;align-items:center;justify-content:center;gap:4pt;box-sizing:border-box;width:10.8em;margin:0;padding:2.5pt 7pt;border:.8pt solid #bdbdbd;border-radius:5pt;background:#fff;color:#2a2a2a;text-decoration:none;font:650 1em/1.15 system-ui,sans-serif;white-space:nowrap;-webkit-print-color-adjust:exact;print-color-adjust:exact}
   html body .pdfcal a.pdfcal-btn svg.ic{display:inline-block!important;width:1.15em!important;height:1.15em!important;flex:none;margin:0!important;color:inherit}
-  html body .pdfcal a.pdfcal-ics{display:inline;margin:0 0 0 1pt;padding:0;border:0;background:none;color:#555;font:400 .85em/1.15 system-ui,sans-serif;text-decoration:underline;white-space:nowrap}
   html body .calbox .cv-title-row .pdfcal{margin-left:auto}
-  html body .calbox .cv-pday .pdfcal{float:right;font-size:8.5pt}
-  html body .pg1 .hdr .pdfcal-overview{display:flex;width:max-content;margin-top:.14in;font-size:11pt}
-  html body .cphead .pdfcal{font-size:7pt;gap:3pt;margin-right:auto}
-}
-@media print{
+  html body .calbox .cv-pday{position:relative}
+  html body .calbox .cv-pday .pdfcal{position:absolute;right:0;top:0;bottom:0;height:max-content;margin-block:auto}
+  html body .pg1 .hdr .pdfcal-overview{display:flex;width:max-content;gap:8pt;margin-top:.14in;font-size:11pt}
   html body .cphead{position:relative}
-  html body .cphead .pdfcal{position:absolute;left:0;bottom:0;height:15.75px;margin:0}
-  html body .cphead .pdfcal a.pdfcal-btn{height:100%;padding-top:0;padding-bottom:0}
+  html body .cphead .pdfcal{position:absolute;left:0;bottom:0;height:15.75px;font-size:7pt;gap:4pt;margin:0}
+  html body .cphead .pdfcal a.pdfcal-btn{height:100%;padding-top:0;padding-bottom:0;gap:3pt;padding-left:4pt;padding-right:4pt}
 }
