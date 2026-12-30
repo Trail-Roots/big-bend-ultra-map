@@ -20,13 +20,16 @@
   if (!s.dataset.height) f.style.height = est(f.getBoundingClientRect().width || s.parentNode.clientWidth || innerWidth, innerWidth, innerHeight) + 'px';
   // lightbox open inside the iframe: the iframe takes over the WHOLE host window (fixed, top layer) while it is open. A placeholder of the
   // same height keeps the host layout exactly where it was (no shift); host scrolling is locked and the scroll position restored on close.
-  var full = null, pendingH = 0, pendingScroll = null;
+  var full = null, pendingH = 0, pendingScroll = null, correction = 0;
+  function cancelScrollCorrection() { if (correction) { clearTimeout(correction); correction = 0; } }
+  ['wheel','touchstart','pointerdown'].forEach(function(type){addEventListener(type,cancelScrollCorrection,{passive:true});});
+  addEventListener('keydown',function(ev){if(['ArrowUp','ArrowDown','PageUp','PageDown','Home','End',' '].indexOf(ev.key)>=0)cancelScrollCorrection();},{passive:true});
   // Visible fixed/sticky host bars at the top (Squarespace header, announcement bar, etc.).
   // Ignore full-screen overlays (mobile menus) and the iframe itself.
   function hostChromeHeight() {
     var h = 0, vw = innerWidth, vh = innerHeight, seen = [];
     function consider(el) {
-      if (!el || el === f || (f && f.contains(el)) || seen.indexOf(el) >= 0) return;
+      if (!el || el === f || el === mirror || (f && f.contains(el)) || seen.indexOf(el) >= 0) return;
       seen.push(el);
       var s = getComputedStyle(el);
       if ((s.position !== 'fixed' && s.position !== 'sticky') || s.visibility === 'hidden' || s.display === 'none' || +s.opacity === 0) return;
@@ -69,7 +72,9 @@
     else root.scrollTop = dest;
     // Smooth scroll can be interrupted as the iframe leaves the takeover and reports a new
     // height; re-assert the destination once the layout has settled.
-    setTimeout(function () {
+    cancelScrollCorrection();
+    correction = setTimeout(function () {
+      correction = 0;
       var now = rootScrollTop(scrollRoot()), next = Math.max(0, y());
       if (Math.abs(now - next) > 8) {
         var r = scrollRoot();
@@ -98,6 +103,8 @@
     // Chrome to the page's (implicit) root scroller, and after the takeover its document keeps the full-window layout size (360 x 696 inside a
     // 317 x 4300 frame): the page then overflows sideways and paints white from the lower aid stations down. The page inside also stops being
     // scrollable while it is full window (html.hostfull overflow:hidden), which rules the promotion out on its own as well.
+    if (mirror) { mirrorVisible=false; mirror.style.visibility='hidden'; mirror.style.pointerEvents='none'; mirror.setAttribute('aria-hidden','true'); }
+    f.contentWindow.postMessage({type:'bbu-nav-visible',visible:false},origin);
     f.style.cssText = 'display:block;position:fixed;inset:0 auto auto 0;width:100vw;height:calc(100vh + 1px);height:calc(100dvh + 1px);max-width:none;max-height:none;margin:0;padding:0;border:0;z-index:2147483647;background:transparent';
     window.scrollTo(full.x, full.y);
     f.contentWindow.postMessage({ type: 'bbu-full', on: true, top: full.top, w: innerWidth, h: innerHeight }, origin);
@@ -148,8 +155,10 @@
       pos();
       return;
     }
+    if (e.data.type === 'bbu-user-scroll') { cancelScrollCorrection(); return; }
     if (e.data.type !== 'bbu-embed-height') return;
-    var h = Math.ceil(+e.data.height); if (h > 0) { pendingH = h; if (full) return; f.style.height = h + 'px'; }
+    var h = Math.ceil(+e.data.height);
+    if (!full && f.style.height === h + 'px') return; if (h > 0) { pendingH = h; if (full) return; f.style.height = h + 'px'; }
     send(); pos();
   });
   // tell the page the HOST viewport size (its vh/vw limits use it); only on change, and the iframe's own height never alters it, so no feedback loop
@@ -157,7 +166,130 @@
   function send(force) { if (full && f.contentWindow) { f.contentWindow.postMessage({ type: 'bbu-host-viewport', w: innerWidth, h: innerHeight }, origin); return; } var v = innerWidth + 'x' + innerHeight; if (!f.contentWindow || (v === sent && !force)) return; sent = v; f.contentWindow.postMessage({ type: 'bbu-host-viewport', w: innerWidth, h: innerHeight }, origin); }
   // pinned navbar: the iframe's top edge relative to the host viewport (negative once scrolled past)
   var raf = 0;
-  function pos() { if (raf || full) return; raf = requestAnimationFrame(function () { raf = 0; if (f.contentWindow) f.contentWindow.postMessage({ type: 'bbu-host-scroll', top: f.getBoundingClientRect().top, chrome: hostChromeHeight() }, origin); }); }
+
+  // The pinned navbar is rendered in the host, where the browser keeps it fixed during scrolling.
+  // The embedded navbar remains in its natural position and is the single source of actions.
+  var mirror = null, mirrorReady = false, mirrorData = null, mirrorVisible = false, mirrorLast = '';
+  function mirrorRender() {
+    if (!mirror || !mirrorData) return;
+    var doc = mirror.contentDocument;
+    if (!doc || !doc.body) return;
+    var d = mirrorData, old = doc.querySelector('.topnav');
+    var focused = old ? Array.prototype.indexOf.call(old.querySelectorAll('a,button'), doc.activeElement) : -1;
+    doc.documentElement.className = d.htmlClass;
+    doc.documentElement.style.cssText = d.htmlStyle;
+    var temp = doc.createElement('template');
+    temp.innerHTML = d.html;
+    var n = temp.content.firstElementChild;
+    if (!n) return;
+    n.removeAttribute('style');
+    n.classList.remove('navhide', 'navshow');
+    n.classList.add('pinned');
+    if (old) old.replaceWith(n); else doc.body.appendChild(n);
+    if (focused >= 0) { var focus = n.querySelectorAll('a,button')[focused]; if (focus) focus.focus({preventScroll:true}); }
+    mirrorSize();
+  }
+  function mirrorSize() {
+    if (!mirror) return;
+    var doc = mirror.contentDocument, n = doc && doc.querySelector('.topnav');
+    if (!n) return;
+    var r = n.getBoundingClientRect(), bottom = r.bottom;
+    if (n.classList.contains('menu-open')) {
+      var menu = n.querySelector('.sitenav');
+      if (menu) bottom = Math.max(bottom, menu.getBoundingClientRect().bottom);
+    }
+    var h = Math.ceil(bottom + 4) + 'px';
+    if (mirror.style.height !== h) mirror.style.height = h;
+  }
+  function mirrorInit(d) {
+    mirror = document.createElement('iframe');
+    mirror.className = 'bbu-host-nav';
+    mirror.title = 'Big Bend Ultra navigation';
+    mirror.setAttribute('aria-hidden','true');
+    mirror.tabIndex = -1;
+    mirror.style.cssText = 'position:fixed;top:0;left:0;width:0;height:48px;border:0;margin:0;padding:0;z-index:1000;display:block;visibility:hidden;pointer-events:none;background:transparent;overflow:hidden;touch-action:pan-y pinch-zoom';
+    var escHtml = function(v){return String(v).replace(/&/g,'&amp;').replace(/"/g,'&quot;').replace(/</g,'&lt;');};
+    mirror.onload = function() {
+      var doc = mirror.contentDocument;
+      if (!doc) return;
+      doc.addEventListener('click', function(e) {
+        var el = e.target.closest && e.target.closest('.topnav a,.topnav button');
+        if (!el) return;
+        var href = el.getAttribute('href') || '';
+        if (el.tagName === 'A' && href.charAt(0) !== '#') return;
+        e.preventDefault();
+        var n = doc.querySelector('.topnav');
+        var index = Array.prototype.indexOf.call(n.querySelectorAll('a,button'), el);
+        f.contentWindow.postMessage({type:'bbu-nav-click',index:index}, origin);
+      }, true);
+      doc.addEventListener('keydown', function(e) {
+        if (e.key === 'Escape') f.contentWindow.postMessage({type:'bbu-nav-close'}, origin);
+      });
+      // Forward wheel movement over the host navbar without letting the small frame capture it.
+      doc.addEventListener('wheel', function(e) {
+        if (e.ctrlKey || !e.deltaY || Math.abs(e.deltaX) > Math.abs(e.deltaY)) return;
+        var unit = e.deltaMode === 1 ? 16 : e.deltaMode === 2 ? innerHeight : 1;
+        e.preventDefault();
+        cancelScrollCorrection();
+        window.scrollBy({top:e.deltaY * unit,behavior:'auto'});
+      }, {passive:false});
+      mirrorRender();
+      var loaded = function() {
+        mirrorSize();
+        mirrorReady = true;
+        f.contentWindow.postMessage({type:'bbu-nav-ready'},origin);
+        pos();
+      };
+      var link = doc.querySelector('link[rel=stylesheet]');
+      if (link && !link.sheet) { link.addEventListener('load',loaded,{once:true}); }
+      else loaded();
+      new ResizeObserver(mirrorSize).observe(doc.body);
+    };
+    mirror.srcdoc = '<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><base href="' + escHtml(base.href) + '"><link rel="stylesheet" href="' + escHtml(d.css) + '"><style>html,body{margin:0!important;padding:0!important;width:100%!important;height:100%!important;min-height:100%!important;background:transparent!important;overflow:hidden!important}html body .topnav{position:relative!important;top:auto!important;transform:none!important;transition:none!important;visibility:visible!important;opacity:1!important;will-change:auto!important}</style></head><body class="' + escHtml(d.bodyClass) + '"></body></html>';
+    document.body.appendChild(mirror);
+  }
+  function mirrorUpdate(top, chrome) {
+    if (!mirror || !mirrorReady || !mirrorData) return;
+    var r = f.getBoundingClientRect();
+    var visible = !full && !mirrorData.hidden && r.top + mirrorData.offset <= chrome && r.bottom > chrome;
+    var left = r.left + 'px', width = r.width + 'px', y = chrome + 'px';
+    if (mirror.style.left !== left) mirror.style.left = left;
+    if (mirror.style.width !== width) mirror.style.width = width;
+    if (mirror.style.top !== y) mirror.style.top = y;
+    var available = r.bottom - chrome;
+    var clip = visible && available < mirror.offsetHeight ? 'inset(0 0 ' + Math.max(0,mirror.offsetHeight-available) + 'px 0)' : '';
+    if (mirror.style.clipPath !== clip) mirror.style.clipPath = clip;
+    if (visible !== mirrorVisible) {
+      mirrorVisible = visible;
+      mirror.style.visibility = visible ? 'visible' : 'hidden';
+      mirror.style.pointerEvents = visible ? 'auto' : 'none';
+      mirror.setAttribute('aria-hidden', visible ? 'false' : 'true');
+      mirror.tabIndex = visible ? 0 : -1;
+      f.contentWindow.postMessage({type:'bbu-nav-visible',visible:visible},origin);
+    }
+  }
+  addEventListener('message', function(e) {
+    if (e.origin !== origin || e.source !== f.contentWindow || !e.data) return;
+    if (e.data.type === 'bbu-nav-init') {
+      f.contentWindow.postMessage({type:'bbu-nav-host'},origin);
+    } else if (e.data.type === 'bbu-nav-content') {
+      mirrorData = e.data;
+      if (!mirror) mirrorInit(mirrorData);
+      else {
+        var doc=mirror.contentDocument;
+        if(doc && doc.body) mirrorRender();
+      }
+      pos();
+    }
+  });
+  addEventListener('click', function(e) {
+    if(mirrorVisible && e.target !== mirror) f.contentWindow.postMessage({type:'bbu-nav-close'},origin);
+  }, {passive:true});
+  var mirrorPrint = document.createElement('style');
+  mirrorPrint.textContent='@media print{.bbu-host-nav{display:none!important}}';
+  document.head.appendChild(mirrorPrint);
+
+  function pos() { if (raf || full) return; raf = requestAnimationFrame(function () { raf = 0; if (f.contentWindow) { var fr = f.getBoundingClientRect(), chrome = hostChromeHeight(); mirrorUpdate(fr.top, chrome); f.contentWindow.postMessage({ type: 'bbu-host-scroll', top: fr.top, chrome: chrome }, origin); } }); }
   addEventListener('scroll', pos, { passive: true });
   // touch: the first move of a host-page swipe tells the page to tuck its pinned navbar away before the scroll starts (passive: never blocks scrolling)
   var tm = false; addEventListener('touchstart', function () { tm = false; }, { passive: true });

@@ -1,3 +1,4 @@
+import { applyFlowView, placeSegmentLabels, restoreStationMap } from './flow';
 import { initZoom, zoomOf, zoomToBox } from './zoom';
 import { makeGlide, routeAt } from './glide';
 import { icon } from './lib/icons';
@@ -186,12 +187,48 @@ if (hdEl && prof) {
     if (bi >= 0 && C.rec.year === 2026 && Math.abs(dots2[bi].T - C.rec.T) < 0.2) { dupLead.add(bi); leadIdx[k] = -1; } // same performance: course-record dot only
     const g = el('g', { style: 'display:none;pointer-events:none' + (dupLead.has(bi) ? '' : ';opacity:.22') /* course-record marker faded, unless the leader IS the course record (same runner) */ }, dotLayer) as SVGGElement; el('circle', { fill: 'none', stroke: '#111' }, g); el('circle', { fill: 'none', stroke: HD.courses[k].color }, g); el('circle', { fill: HD.courses[k].color, stroke: '#fff' }, g); recDot[k] = g;
   }
-  // Fade each sweep segment, its leader and its code at the time stored in the shared segment data.
-  const sweepItems = [...main.querySelectorAll<SVGElement>('g.sweeplayer [data-sweep-at]')].map(el => ({ el, at: Number(el.getAttribute('data-sweep-at')) }));
+  // Segment states come directly from the clock and the current simulated runner positions.
+  // Include runners that have not yet entered a segment, but only on the course each runner actually travels.
+  const sweepMap: Record<string, Record<string, number[][]>> = JSON.parse(main.querySelector('#sweep-course-data')?.textContent || '{}');
+  const sweepLabels = new Map<string, SVGElement>();
+  main.querySelectorAll<SVGElement>('g.sweeplayer g.swbadge').forEach(e => sweepLabels.set(e.dataset.sweepSeg!, e));
+  const sweepRoutes = new Map<string, SVGElement[]>();
+  main.querySelectorAll<SVGElement>('g.sweeproute').forEach(e => {
+    const code = e.dataset.sweepSeg!;
+    if (!sweepRoutes.has(code)) sweepRoutes.set(code, []);
+    sweepRoutes.get(code)!.push(e);
+  });
   const updateSweeps = (t: number) => {
-    for (const item of sweepItems) {
-      const swept = t >= 0 && t >= item.at;
-      if (item.el.classList.contains('swept') !== swept) item.el.classList.toggle('swept', swept);
+    const waiting = new Set<string>();
+    const due = new Set<string>();
+    if (t >= 0) for (const [code, label] of sweepLabels) if (t + 1e-6 >= +label.dataset.sweepAt!) due.add(code);
+    if (due.size) for (const d of dots2) {
+      const C = TM.courses[d.k], f = (t - C.start - d.o) / d.T;
+      if (f > 1) continue;
+      const mile = f < 0 ? 0 : effAt(d.cv, f);
+      if (d.stop >= 0 && mile >= d.stop) continue; // dropped at a cutoff
+      const own = sweepMap[d.k]; if (!own) continue;
+      for (const code of due) {
+        if (waiting.has(code)) continue;
+        for (const [from, to] of own[code] ?? []) {
+          if (d.stop >= 0 && d.stop <= from) continue; // never enters this segment
+          if (mile < to) { waiting.add(code); break; }
+        }
+      }
+    }
+    for (const [code, label] of sweepLabels) {
+      const open = label.dataset.openAt;
+      const state = t < 0 ? 'open' : due.has(code) && !waiting.has(code) ? 'closed' : open !== undefined && t + 1e-6 < +open ? 'pending' : 'open';
+      if (label.dataset.state !== state) {
+        label.dataset.state = state;
+      }
+      for (const route of sweepRoutes.get(code) ?? []) {
+        if (route.dataset.state !== state) {
+          route.dataset.state = state;
+          route.classList.toggle('swept', state === 'closed');
+          route.classList.toggle('sweep-pending', state === 'pending');
+        }
+      }
     }
   };
   let tShown = -1, hovY = -1; // hovY: pointer y in the timeline (−1 = auto-play: time only)
@@ -392,6 +429,7 @@ document.querySelectorAll<HTMLElement>('.fp-zoom:not(.fp-static)').forEach((box)
 // embed: a modal dialog's viewport is the whole auto-height iframe, so pin open lightboxes to the HOST viewport (embed.js sends the iframe top and
 // the host window height); embed.js keeps the host scroll position while a lightbox is open and restores it on close
 let hostTop = 0;
+let hostNavPin = 0;
 const inEmbed = document.documentElement.classList.contains('embed') && parent !== window;
 let hostFull = false;
 /** Scroll a target so it sits just below the host (Squarespace) bar and the map top nav. */
@@ -409,7 +447,7 @@ function scrollToOverview(behavior: ScrollBehavior = 'smooth') {
 /** Flow view: the main map shows the volunteer sweep segments (same colours and codes as the PDF page). */
 function setSweepView(on: boolean) {
   document.documentElement.classList.toggle('sweepview', on);
-  document.querySelectorAll<SVGGElement>('svg.mainmap g.sweeplayer').forEach((g) => { g.style.display = on ? '' : 'none'; });
+  applyFlowView(on && !matchMedia('print').matches);
 }
 /** Scroll only as far as needed to bring the whole main map into view (never further down to the flow chart). */
 function scrollToFitMainMap(behavior: ScrollBehavior = 'smooth') {
@@ -482,12 +520,77 @@ if (document.documentElement.classList.contains('embed') && parent !== window) {
   let navY = 0, navT = 0;
   const navEl = () => document.querySelector<HTMLElement>('.topnav');
   const reveal = () => { const nav = navEl(); if (!nav) return; nav.classList.remove('navhide'); nav.classList.add('navshow'); };
-  const hideNav = () => { const nav = navEl(); if (!nav || !touchUI.matches) return; clearTimeout(navT); navT = setTimeout(reveal, 180) as unknown as number;
+  const hideNav = () => { const nav = navEl(); if (!nav || hostNavReady || !touchUI.matches) return; clearTimeout(navT); navT = setTimeout(reveal, 180) as unknown as number;
     if (!nav.classList.contains('navhide')) { nav.classList.remove('navshow'); nav.classList.add('navhide'); document.dispatchEvent(new Event('bbu-nav-hide')); } };
+
+  // Newer host scripts display a fixed copy of this navbar in the host window.
+  let hostNavReady = false, hostNavShown = false, hostNavSnapshot = '';
+  const publishHostNav = () => {
+    const nav = navEl(); if (!nav) return;
+    const clone = nav.cloneNode(true) as HTMLElement;
+    clone.removeAttribute('style');
+    clone.classList.remove('pinned', 'navhide', 'navshow','hostnav-away');
+    const css = document.querySelector<HTMLLinkElement>('link[rel="stylesheet"]');
+    const top = nav.getBoundingClientRect().top + window.scrollY;
+    const transform = nav.style.transform;
+    const offset = transform ? top - navY : top;
+    const root = document.documentElement;
+    const data = { type: 'bbu-nav-content', html: clone.outerHTML, css: css?.href || new URL('styles.css', document.baseURI).href,
+      htmlClass: root.className.replace(/\bhostfull\b/g, '').trim(), htmlStyle: '--host-vw:' + root.style.getPropertyValue('--host-vw') + ';--host-vh:' + root.style.getPropertyValue('--host-vh'),
+      bodyClass: document.body.className, offset,
+      hidden: !!document.querySelector('dialog[open]') || root.classList.contains('cal-fs') };
+    const snap = JSON.stringify(data);
+    if (snap !== hostNavSnapshot) { hostNavSnapshot = snap; parent.postMessage(data, '*'); }
+  };
+  let hostNavEnabled = false, hostNavQueued = false;
+  const queueHostNav = () => {
+    if (!hostNavEnabled || hostNavQueued) return;
+    hostNavQueued = true;
+    requestAnimationFrame(() => { hostNavQueued = false; publishHostNav(); });
+  };
+  addEventListener('message', (e) => {
+    const d = e.data; if (e.source !== parent || !d) return;
+    const nav = navEl(); if (!nav) return;
+    if (d.type === 'bbu-nav-host' && !hostNavEnabled) {
+      hostNavEnabled = true;
+      publishHostNav();
+      new MutationObserver(queueHostNav).observe(nav, { subtree: true, childList: true, attributes: true, characterData: true, attributeFilter: ['class','aria-current','aria-expanded','href','hidden'] });
+      new MutationObserver(queueHostNav).observe(document.documentElement, { attributes: true, attributeFilter: ['class','style'] });
+      document.querySelectorAll('dialog').forEach(dlg => new MutationObserver(queueHostNav).observe(dlg, { attributes: true, attributeFilter: ['open'] }));
+      new ResizeObserver(queueHostNav).observe(nav);
+    } else if (d.type === 'bbu-nav-ready') {
+      hostNavReady = true;
+      clearTimeout(navT);
+      nav.style.transform = '';
+      nav.classList.remove('pinned','navhide','navshow');
+      document.documentElement.classList.add('hostnav');
+      hostNavSnapshot = '';
+      publishHostNav();
+    } else if (d.type === 'bbu-nav-visible') {
+      hostNavShown = !!d.visible;
+      nav.classList.toggle('hostnav-away', hostNavShown);
+    } else if (d.type === 'bbu-nav-click' && Number.isInteger(d.index)) {
+      const el = nav.querySelectorAll<HTMLElement>('a,button')[d.index];
+      if (el) {
+        // The mirror represents the original navigation action; forward only internal actions.
+        if (el.tagName !== 'A' || (el.getAttribute('href') || '').startsWith('#')) el.click();
+      }
+    } else if (d.type === 'bbu-nav-close' && nav.classList.contains('menu-open')) {
+      document.dispatchEvent(new Event('bbu-nav-hide'));
+    }
+  });
+  for (const type of ['wheel','touchstart','pointerdown']) addEventListener(type, () => parent.postMessage({ type: 'bbu-user-scroll' }, '*'), { passive: true });
+  parent.postMessage({ type: 'bbu-nav-init' }, '*');
+
   addEventListener('message', (e) => { const d = e.data; if (e.source !== parent || !d || d.type !== 'bbu-host-scroll' || !Number.isFinite(d.top)) return;
     const nav = navEl(); if (!nav) return;
       const chrome = Number(d.chrome) > 0 ? +d.chrome : 0;
       const y = Math.max(0, Math.min(-d.top + chrome, document.documentElement.scrollHeight - nav.offsetHeight - nav.offsetTop));
+    if (hostNavReady) {
+      navY=y; hostNavPin=y; hostTop=d.top;
+      document.querySelectorAll<HTMLDialogElement>('dialog.lightbox[open]').forEach(fitModal);
+      return;
+    }
     // pinned (or leaving / entering the pin) and moving: hide until the scroll settles; at rest in its natural slot (y = 0) it scrolls with the page as normal content
     if (Math.abs(y - navY) > 0.5 && (y > 0 || navY > 0) && !hostFull) hideNav();
     navY = y;
@@ -534,7 +637,7 @@ if (document.documentElement.classList.contains('embed') && parent !== window) {
       vis.forEach((r, j) => { const ya = lo + j * sh + (j ? 0.75 : 0), yb = lo + (j + 1) * sh - (j < n - 1 ? 0.75 : 0); r.setAttribute('y', ya.toFixed(1)); r.setAttribute('height', (yb - ya).toFixed(1)); }); });
     // zoom boxes default (Erik, Oct 21 2026): shown with all races, hidden when a subset of races is picked; a manual Layers toggle of
     // "Zoom boxes" overrides the default for the rest of the visit (race changes no longer touch it). Print (force = all races) shows them unless the user turned them off.
-    { const zb = document.querySelector<HTMLInputElement>('input[data-layer="zoom"]'); if (zb && zb.dataset.manual !== '1') { const want = force ? true : on.length === all.length; zb.checked = want; show('.mainmap g.layer[data-layer="zoom"]', want); } }
+    show('.mainmap g.layer[data-layer="zoom"]', !!(force || on.length === all.length));
     // "All" / per-race checkboxes (Layers + calendar) stay in sync: All checked and individuals unchecked when every race is on
     if (!force) { const only = on.length !== all.length; document.querySelectorAll<HTMLInputElement>('input[data-race]').forEach((i) => { i.checked = only && on.includes(i.dataset.race!); });
       document.querySelectorAll<HTMLInputElement>('input[data-race-all]').forEach((i) => { i.checked = !only; }); }
@@ -553,7 +656,6 @@ if (document.documentElement.classList.contains('embed') && parent !== window) {
         g.querySelectorAll<SVGRectElement>('rect.hc').forEach((rc) => { const v = a[+rc.dataset.i!] || 0; rc.style.display = v ? '' : 'none'; rc.setAttribute('fill-opacity', (0.06 + 0.9 * Math.sqrt(Math.min(1, v / m))).toFixed(2)); }); }); }
     void NSf; void HDt; syncRaceChrome(); if (!force) document.dispatchEvent(new Event('racesel'));
   };
-  document.querySelector<HTMLInputElement>('input[data-layer="zoom"]')?.addEventListener('change', (e) => { if (e.isTrusted) (e.target as HTMLInputElement).dataset.manual = '1'; });
   document.addEventListener('change', (e) => {
     const t = e.target as HTMLInputElement; if (!(t instanceof HTMLInputElement)) return;
     if (t.matches('input[data-race-all]')) { document.querySelectorAll<HTMLInputElement>('input[data-race]').forEach((i) => (i.checked = false)); apply(); }
@@ -590,7 +692,7 @@ if (document.documentElement.classList.contains('embed') && parent !== window) {
   function stMap(host: HTMLElement | null, k: string, hh: number, zf = 6) {
     const main = document.querySelector<SVGSVGElement>('svg.mainmap'), mk = main?.querySelector<SVGGElement>(`g.stpick[data-station="${CSS.escape(k)}"] g.marker`);
     if (main && host && mk) { const m = /translate\(([-\d.]+)[ ,]+([-\d.]+)\)/.exec(mk.getAttribute('transform') || ''); if (m) { const x = +m[1], y = +m[2], R = main.viewBox.baseVal.width / zf;
-      const cl = main.cloneNode(true) as SVGSVGElement; cl.removeAttribute('id'); cl.classList.remove('mainmap'); cl.classList.add('stzoom'); cl.querySelectorAll('g.hov,.daynight,g.layer[data-layer="dots"] circle,g.layer[data-layer="dots"] rect,g.layer[data-layer="zoom"],g.layer[data-layer="topo"],g.layer[data-layer="park"],g.layer[data-layer="region"],image.maplogo,g.legend,g.scalebar').forEach((e) => e.remove()); cl.classList.remove('z1mi'); cl.querySelectorAll('[filter]').forEach((e) => e.removeAttribute('filter')); /* no filters: they make Chromium rasterize the whole PDF page */ cl.querySelectorAll<SVGGElement>('g.zv').forEach((g) => g.removeAttribute('transform'));
+      const cl = main.cloneNode(true) as SVGSVGElement; restoreStationMap(cl); cl.removeAttribute('id'); cl.classList.remove('mainmap'); cl.classList.add('stzoom'); cl.querySelectorAll('g.hov,.daynight,g.layer[data-layer="dots"] circle,g.layer[data-layer="dots"] rect,g.layer[data-layer="zoom"],g.layer[data-layer="topo"],g.layer[data-layer="park"],g.layer[data-layer="region"],image.maplogo,g.legend,g.scalebar').forEach((e) => e.remove()); cl.classList.remove('z1mi'); cl.querySelectorAll('[filter]').forEach((e) => e.removeAttribute('filter')); /* no filters: they make Chromium rasterize the whole PDF page */ cl.querySelectorAll<SVGGElement>('g.zv').forEach((g) => g.removeAttribute('transform'));
       const VB = main.viewBox.baseVal, fw = 2 * R, fh = 2 * hh * R;
       /* Erik: race-map treatment (no topo, park boundaries or zoom boxes; removed above) and a frame filled with the route(s) through this station:
          among frames (inside the map) that keep the station marker and its own label fully in, take the one showing the most route length (station may sit at the edge) */
@@ -953,7 +1055,7 @@ if (document.documentElement.classList.contains('embed') && parent !== window) {
       const pb = document.getElementById('planbox'); if (pb instanceof HTMLDialogElement && pb.open) { markSitenav('#venue-map'); return; }
       // In the trailroots.com embed the iframe is as tall as the whole page, so iframe innerHeight / scrollY are useless.
       // Use the sticky nav's bottom as the activation line: embed.js pins that nav just below the host header from bbu-host-scroll.
-      const line = document.querySelector<HTMLElement>('.topnav')?.getBoundingClientRect().bottom ?? 0;
+      const line = (document.querySelector<HTMLElement>('.topnav')?.getBoundingClientRect().bottom ?? 0) + hostNavPin;
       const reached = (el: HTMLElement | null) => !!el && el.getBoundingClientRect().top <= line + 12;
       const mainEl = document.getElementById('pb-main');
       const calBeside = !!(mainEl && box && Math.abs(mainEl.getBoundingClientRect().top - box.getBoundingClientRect().top) < 80);
@@ -1002,3 +1104,14 @@ if (document.documentElement.classList.contains('embed') && parent !== window) {
 
 // print: Operations (race-day timeline) goes last, as in the PDF; put back after printing
 { const t = document.getElementById('timeline'), home = t?.nextSibling ?? null; if (t) { addEventListener('beforeprint', () => { t.parentElement!.appendChild(t); const r = document.getElementById('regional'); if (r) t.parentElement!.appendChild(r); const sw = document.getElementById("sweep"); if (sw && r) r.before(sw); }); /* regional map stays last, after Operations; Volunteer Sweep Segments prints right before the regional map */ addEventListener('afterprint', () => t.parentElement!.insertBefore(t, home)); } }
+
+
+// Printing always uses the normal course map; restore Flow afterwards.
+addEventListener('beforeprint', () => applyFlowView(false));
+addEventListener('afterprint', () => { if (document.documentElement.classList.contains('sweepview')) applyFlowView(true); });
+addEventListener('change', (e) => {
+  if ((e.target as Element).matches?.('input[data-race], input[data-race-all]')) setTimeout(() => {
+    document.querySelectorAll<SVGSVGElement>('svg.mainmap').forEach(placeSegmentLabels);
+  }, 0);
+});
+document.fonts?.ready.then(() => document.querySelectorAll<SVGSVGElement>('svg.mainmap').forEach(placeSegmentLabels));

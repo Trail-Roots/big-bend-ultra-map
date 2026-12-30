@@ -958,6 +958,7 @@ ul.st-timing .cutr{font-weight:700}
 /* touch screens, embed: the navbar hides while the host page scrolls and fades back in, in place, when the scroll stops (no lagging "droop") */
 html.embed body .topnav.navhide{opacity:0;visibility:hidden;transition:none}
 html.embed body .topnav.navshow{transition:opacity .16s ease-out}
+@media screen{html.embed.hostnav body .topnav{will-change:auto;transition:none}html.embed.hostnav body .topnav.hostnav-away{visibility:hidden}}
 /* embed takeover (lightbox / full-screen calendar): the page itself must not be a scroller while the iframe fills the host window, or Android
    Chrome makes the iframe the root scroller and its layout keeps the window size after closing (sideways overflow + white page); the dialog scrolls */
 html.embed.hostfull{overflow:hidden}
@@ -1031,7 +1032,11 @@ ul.st-timing .cutv .cut-note{display:block;white-space:normal;overflow-wrap:anyw
 @media print{svg.mainmap g.sweeplayer{display:none!important}}
 
 svg.mainmap g.layer[data-layer="dots"],svg.mainmap g.layer[data-layer="dots"] circle,svg.mainmap g.layer[data-layer="dots"] g{pointer-events:none}
-svg.mainmap g.sweeplayer .swept{opacity:.28;filter:saturate(.35)}
+svg.mainmap g.layer[data-layer="access"] g.sweeproute.swept{opacity:.6;filter:saturate(.85)}
+svg.mainmap g.layer[data-layer="access"] g.sweeproute.sweep-pending>path{stroke-width:var(--sweep-thin);stroke-opacity:.5}
+svg.mainmap g.sweeplayer g.swbadge,svg.mainmap g.sweeplayer g.sweepbreak,svg.mainmap g.sweeplayer g.swbadge *{opacity:1;filter:none}
+svg.mainmap .swbadge .sweep-closed,svg.mainmap .swbadge .sweep-waiting{display:none}
+svg.mainmap .swbadge[data-state="closed"] .sweep-closed,svg.mainmap .swbadge[data-state="pending"] .sweep-waiting{display:inline}
 .sweep-fade-note{visibility:hidden}
 html.sweepview .sweep-fade-note{visibility:visible}
 @media print{.sweep-fade-note{display:none}}

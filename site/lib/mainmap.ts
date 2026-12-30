@@ -84,7 +84,7 @@ export function renderMain(c) {
   // logo: drawn LAST (above every layer, labels, markers and runner dots) with a white halo
   const logo = `<a href="https://trailroots.com/big-bend-ultra" target="_blank" rel="noopener"><image class="maplogo" filter="url(#logohalo)" href="logo_ink_crop.png" x="${f1(W * 0.08)}" y="${f1(H * (1 - 0.985))}" width="${f1(LOGO_PT)}" height="${f1(LOGO_PT * 776 / 730)}" preserveAspectRatio="xMidYMid meet"/></a>`;
   fur += legend(c, W, H);
-  const sweep = sweepLayer(c, V);
+  const sweep = sweepLayer(c, V, g['access'] || '');
   const order = ['region', 'topo', 'park', 'roads', 'access', 'courses', 'zoom', 'arrows', 'stations', 'pois', 'stationLabels', 'labels', 'dots'];
   const vis = Object.fromEntries(LAYERS.map(l => [l[0], l[2]]));
   const grp = order.map(k => (k === 'dots' ? sweep : '') + `<g class="layer" data-layer="${k}"${(vis[k] === false) ? ' style="display:none"' : ''}>${g[k] || ''}</g>`).join('\n');

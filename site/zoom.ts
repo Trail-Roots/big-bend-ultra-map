@@ -8,13 +8,13 @@ const Zs = new Map<SVGSVGElement, Z>();
 /** current zoom factor of an svg (1 when not zoomable) */
 export const zoomOf = (svg: Element | null) => (svg && Zs.get(svg as SVGSVGElement)?.k) || 1;
 
-const COUNTER = 'g.rg-pt, g.marker, use.marker, path.arrow, g.stlabel, g.poilabel, g.turn, g.zoombox text, text';
+const COUNTER = 'g.sweepbreak, g.rg-pt, g.marker, use.marker, path.arrow, g.stlabel, g.poilabel, g.turn, g.zoombox text, text';
 function collect(z: Z, root: Element = z.g) {
   const seen = new Set<Element>();
   root.querySelectorAll<SVGGraphicsElement>(COUNTER).forEach((el) => {
     // skip anything already inside a counter-scaled group
     for (let p: Element | null = el.parentElement; p && p !== z.g; p = p.parentElement) if (seen.has(p)) return;
-    if (el.closest('g.layer[data-layer="topo"], g.sweeplayer')) return;
+    if (el.closest('g.layer[data-layer="topo"]')) return;
     seen.add(el);
     if (el.tagName === 'text' && el.querySelector('textPath')) { const t = el as SVGTextElement; z.texts.push({ el: t, fs: parseFloat(t.getAttribute('font-size') || '16'), sw: parseFloat(t.getAttribute('stroke-width') || '0') }); return; }
     let cx: number, cy: number;

@@ -1,5 +1,5 @@
 import { CAL_PRINT_LINKS } from '../lib/calview';
-import { renderMain, mainLayers } from '../lib/mainmap';
+import { renderMain } from '../lib/mainmap';
 import { renderProfile, profileBody, profileTrim } from '../lib/panels';
 import { icon } from '../lib/icons';
 import { esc, SHEET } from '../lib/util';
@@ -21,11 +21,6 @@ function place(w: number, h: number, force?: 'portrait' | 'landscape') {
   const opt = (pw: number, ph: number, orient: string) => { const W = pw - 2 * LETTER.margin, H = ph - 2 * LETTER.margin, z = Math.min(W / w, H / h); return { z, orient, mx: (W - w * z) / 2, my: (H - h * z) / 2 }; };
   const a = opt(LETTER.w, LETTER.h, 'portrait'), b = opt(LETTER.h, LETTER.w, 'landscape');
   return force ? (force === 'portrait' ? a : b) : a.z >= b.z ? a : b;
-}
-/** navbar "Layers" button: map layer toggles + race filter in one dropdown panel (build.ts puts it in the sticky navbar) */
-export function layersNav(c: Ctx) {
-  const toggles = mainLayers.map(([k, lab, on]) => `<label><input type="checkbox" data-layer="${k}"${on ? ' checked' : ''}> ${lab}</label>`).join('');
-  return `<details class="ui layers navlayers"><summary aria-label="Layers">${icon('layers')}<span class="lyrlab">Layers</span></summary><div class="lpanel"><div class="toggles">${toggles}</div><div class="toggles racefilter" role="group" aria-label="Show races"><span class="rf-lab">Races</span><label class="ck rf-all"><input type="checkbox" data-race-all checked> All</label>${c.courses.order.map((k) => `<label class="ck" style="--c:${c.courses.colors[k]}"><input type="checkbox" data-race="${k}"> ${k}</label>`).join('')}</div></div></details>`;
 }
 export function render(c: Ctx) {
   const L = c.layout, hdr = L.header, st = L.strips;
