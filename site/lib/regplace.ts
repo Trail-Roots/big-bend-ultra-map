@@ -48,7 +48,7 @@ export class Space {
 export const pip = (p: Pt, r: Pt[]) => { let c = false; for (let i = 0, j = r.length - 1; i < r.length; j = i++) if ((r[i][1] > p[1]) !== (r[j][1] > p[1]) && p[0] < (r[j][0] - r[i][0]) * (p[1] - r[i][1]) / (r[j][1] - r[i][1]) + r[i][0]) c = !c; return c; };
 export const crosses = (a: Pt, b: Pt, lines: Pt[][]) => lines.some((l) => l.some((q, i) => i > 0 && segSeg(a, b, l[i - 1], q)));
 export type Lab = { id: string; w: number; h: number; req: boolean;
-  kind: 'point' | 'line' | 'area'; at: Pt; r?: number; own?: number; path?: Pt[]; t?: number; R?: number; domain?: Pt[][]; inside?: Pt[][]; lead?: boolean; lmax?: number; side?: 1 | -1; always?: boolean; outside?: Pt[][]; pref?: 'n' | 'sw'; grp?: string; tight?: boolean; near?: boolean; relax?: boolean; far?: boolean; alpineStack?: { w: number; h: number; use: () => void } };
+  kind: 'point' | 'line' | 'area'; at: Pt; r?: number; own?: number; path?: Pt[]; t?: number; R?: number; domain?: Pt[][]; inside?: Pt[][]; lead?: boolean; lmax?: number; side?: 1 | -1; always?: boolean; outside?: Pt[][]; pref?: 'n' | 'sw'; grp?: string; tight?: boolean; near?: boolean; relax?: boolean; far?: boolean; alpineStack?: { w: number; h: number; use: () => void }; zoomRange?: number };
 export type Placed = { id: string; box: Box; a: 'start' | 'end' | 'middle'; lead?: [Pt, Pt]; forced?: boolean; tp?: Pt[]; side?: number; noBox?: boolean };
 /** place labels in the given order; frame = allowed area; pad = clearance */
 export function place(sp: Space, labs: Lab[], frame: Box, pad: number) {
@@ -69,6 +69,19 @@ export function place(sp: Space, labs: Lab[], frame: Box, pad: number) {
           const q: Pt = [Math.max(b[0], Math.min(b[2], x)), Math.max(b[1], Math.min(b[3], y))], dq = Math.hypot(q[0] - x, q[1] - y) || 1, qq: Pt = [q[0] - (q[0] - x) / dq * pad, q[1] - (q[1] - y) / dq * pad];
           if (ok(b) && sp.leaderOk([x + vx * r0, y + vy * r0], qq, pad * 0.5, own) && (!strict || sp.crossN([x, y], qq, r0 + pad) === 0)) return { id: L.id, box: b, a, lead: [[x, y], qq] as [Pt, Pt] }; } } }
       return null; };
+    let zoomClear = (_b: Box) => true;
+    if ((L.id === 'Alpine' || L.id === 'hospital') && (L.zoomRange || 1) > 1) {
+      // Labels keep their screen size while the map grows within a zoom band.
+      const [x, y] = L.at, max = L.zoomRange!, n = 8;
+      zoomClear = (b: Box) => {
+        for (let i = 1; i <= n; i++) {
+          const z = 1 + (max - 1) * i / n;
+          const q: Box = [x + (b[0] - x) / z, y + (b[1] - y) / z, x + (b[2] - x) / z, y + (b[3] - y) / z];
+          if (sp.hit(q, pad / z)) return false;
+        }
+        return true;
+      };
+    }
     if (L.kind === 'point' && L.id === 'Alpine') {
       // Find the closest collision-free position for the town name itself.
       const [x, y] = L.at, min = (L.r || 0) + pad * 1.5, step = Math.max(2, pad / 2);
@@ -83,7 +96,7 @@ export function place(sp: Space, labs: Lab[], frame: Box, pad: number) {
           const cx = left + w / 2, cy = top + h / 2;
           // Prefer the right and above when distances are similar.
           const cost = dist + (cx < x ? pad * 0.6 : 0) + (cy > y ? pad * 0.6 : 0);
-          if (cost >= score || !inF(b) || inMx(b) || sp.hit(b, pad)) continue;
+          if (cost >= score || !inF(b) || inMx(b) || sp.hit(b, pad) || !zoomClear(b)) continue;
           if (sp.crossN([x, y], [qx, qy], (L.r || 0) + pad) !== 0) continue;
           const a: Placed['a'] = left >= x ? 'start' : left + w <= x ? 'end' : 'middle';
           p = { id: L.id, box: b, a: stacked && left >= x ? 'start' : a };
@@ -115,7 +128,7 @@ export function place(sp: Space, labs: Lab[], frame: Box, pad: number) {
         candidates.push([ax, A[3] + gap, ax + w, A[3] + gap + h]);
         candidates.push([ax, A[1] - gap - h, ax + w, A[1] - gap]);
       }
-      let direct = candidates.find((b) => ok(b));
+      let direct = candidates.find((b) => ok(b) && zoomClear(b));
       if (!direct) {
         const step = Math.max(3, pad), reach = pad * 45;
         let score = Infinity;
@@ -124,7 +137,7 @@ export function place(sp: Space, labs: Lab[], frame: Box, pad: number) {
           const qx = Math.max(b[0], Math.min(b[2], x)), qy = Math.max(b[1], Math.min(b[3], y));
           const dist = Math.hypot(qx - x, qy - y);
           if (dist < (L.r || 0) + pad || dist >= score) continue;
-          if (!inF(b) || inMx(b) || sp.hit(b, pad)) continue;
+          if (!inF(b) || inMx(b) || sp.hit(b, pad) || !zoomClear(b)) continue;
           const leadEnd: Pt = [qx - (qx - x) / (dist || 1) * pad, qy - (qy - y) / (dist || 1) * pad];
           if (sp.crossN([x, y], leadEnd, (L.r || 0) + pad) !== 0 || !sp.leaderOk([x, y], leadEnd, pad * 0.5, L.own ?? -1)) continue;
           direct = b; score = dist;

@@ -79,7 +79,7 @@ const AIR_TIER: Record<string, 'L' | 'S'> = { E38: 'L', MRF: 'L', KPRS: 'L', T89
 /** single-engine propeller plane (top view: straight wing, slim fuselage, small tail, prop bar) — unpaved airstrip symbol */
 export const PROP = (x: number, y: number, t: number) => { const P = (q: number[][]) => 'M' + q.map(([a, b]) => `${f1(x + a * t)},${f1(y + b * t)}`).join('L') + 'Z'; return P([[0.06, -0.4], [0.06, -0.2], [0.5, -0.2], [0.5, -0.04], [0.06, -0.04], [0.04, 0.3], [0.2, 0.3], [0.2, 0.42], [-0.2, 0.42], [-0.2, 0.3], [-0.04, 0.3], [-0.06, -0.04], [-0.5, -0.04], [-0.5, -0.2], [-0.06, -0.2], [-0.06, -0.4]]) + P([[-0.22, -0.5], [0.22, -0.5], [0.22, -0.44], [-0.22, -0.44]]); };
 /** placement environment: display = (output - o0) * s (web: viewBox units at the max zoom-out; PDF: sheet units); frame + obstacles in display units */
-export type Env = { s: number; o0: Pt; frame: Box; lines: Pt[][]; marks: [number, number, number][]; boxes: Box[]; sfCols?: number; drives?: boolean; rowK?: number; tag?: string; qa?: boolean };
+export type Env = { s: number; o0: Pt; frame: Box; lines: Pt[][]; marks: [number, number, number][]; boxes: Box[]; sfCols?: number; drives?: boolean; rowK?: number; tag?: string; qa?: boolean; zoomRange?: number };
 type Ln = { s: string; plain: string; fs: number; b?: boolean; i?: boolean; ls?: number; fill: string; cls?: string; ic?: ('fuel' | 'hosp')[] };
 /** labels + point symbols of the regional layer (drawn above the race routes); every label placed by regplace.ts (no label on any line or marker) */
 export function regionTop(c: Ctx, proj: P, o: { fs: number; sw: number; web: boolean }, env: Env) {
@@ -144,6 +144,7 @@ export function regionTop(c: Ctx, proj: P, o: { fs: number; sw: number; web: boo
     // Hospital details are a separate nearby block so the town name can sit beside its marker.
     items.splice(i + 1, 0, blk('hospital', hospL, { kind: 'point', at: a.at, r: a.r, own: a.own, req: true, lmax: 14, near: true }));
     const title = a.L[0], icons = [...(title.ic || [])];
+    a.zoomRange = env.zoomRange; items[i + 1].zoomRange = env.zoomRange;
     if (icons.length) {
       const stacked = [T('', 0.8, { ic: icons }), { ...title, ic: [] }];
       a.alpineStack = { w: Math.max(...stacked.map(wOf)), h: stacked.reduce((sum, l) => sum + lh(l), 0), use: () => { a.L = stacked; } };
@@ -206,7 +207,7 @@ export function regionFrag(c: Ctx, mainProj: P, rb: number[], W: number, H: numb
     for (const k of c.courses.order) for (const f of c.courseGeo[k].features) for (const l of geomLines(f.geometry)) lines.push(l.map(Dp));
     for (const f of c.zoom?.features || []) for (const l of geomLines(f.geometry)) lines.push(l.map(Dp)); // main-map zoom boxes show in the zoomed-out view too
     const marks: [number, number, number][] = c.stations.order.map((k: string) => { const p = Dp(c.stations.stations[k].lonlat); return [p[0], p[1], k === 'S/F' ? 40 : 33]; });
-    const f = kb / kmin, env: Env = { s: kb, o0: [rb[0], rb[1]], frame: [8, 8, W * f - 8, H * f - 8], rowK: 0.82, lines, marks, boxes: bi === 0 ? WEB_UI.map((b) => b.map((v) => v * W) as Box) : [], tag: 'b' + bi, qa: bi === 0 };
+    const f = kb / kmin, env: Env = { s: kb, o0: [rb[0], rb[1]], frame: [8, 8, W * f - 8, H * f - 8], rowK: 0.82, lines, marks, boxes: bi === 0 ? WEB_UI.map((b) => b.map((v) => v * W) as Box) : [], tag: 'b' + bi, qa: bi === 0, zoomRange: Math.min(1.5, 1 / kb) };
     top += `<g class="rg-top" data-kb="${kb.toFixed(5)}"${bi ? ' style="display:none"' : ''}>${regionTop(c, mainProj, o, env)}</g>`;
   });
   return `<g class="rg-lines">${L.lines}</g>${top}`;
