@@ -155,6 +155,27 @@ export const placeSweepLabels = () => {
       if(d>rad+5)leaders.push([x,y,ex,ey]);
       report.push({width:+width.toFixed(1),height:+height.toFixed(1),name,kind,center:[+cx.toFixed(1),+cy.toFixed(1)],pathCost:+best.cost.toFixed(2),gap:+distBox(x,y,b).toFixed(1)});
     }
+    // Move only Pila Montoya 3 after the original placement, leaving every other label unchanged.
+    const pila=groups.find(g=>g.dataset.kind==='poi'&&g.querySelector('g.place-text > text')?.textContent==='Pila Montoya 3');
+    if(pila){
+      const x=+pila.dataset.x!,y=+pila.dataset.y!,rad=+pila.dataset.radius!;
+      const tg=pila.querySelector<SVGGElement>('g.place-text')!;
+      const center=(code:string)=>{const r=[...svg.querySelectorAll('text')].find(t=>!t.closest('.place-label')&&t.textContent===code)!.previousElementSibling!;return +r.getAttribute('y')! + +r.getAttribute('height')!/2;};
+      const textLines=[...tg.querySelectorAll<SVGTextElement>('text')];
+      const width=Math.max(local(tg).x1-local(tg).x0,tg.getBBox().width);
+      const height=Math.max(...textLines.map(t=>+t.getAttribute('y')! + +t.getAttribute('font-size')!*.5))-Math.min(...textLines.map(t=>+t.getAttribute('y')! - +t.getAttribute('font-size')!*.5));
+      const cx=x+46.2,cy=(center('5D')+center('5E'))/2;
+      const b={x0:cx-width/2,y0:cy-height/2,x1:cx+width/2,y1:cy+height/2};
+      tg.setAttribute('transform','translate('+cx.toFixed(2)+' '+cy.toFixed(2)+')');
+      const [ex,ey]=leaderFor(x,y,b,2.2),d=Math.hypot(ex-x,ey-y);
+      for(const line of [...pila.querySelectorAll<SVGLineElement>('line')]){
+        line.setAttribute('x1',(x+(ex-x)*(rad+1)/d).toFixed(2));
+        line.setAttribute('y1',(y+(ey-y)*(rad+1)/d).toFixed(2));
+        line.setAttribute('x2',ex.toFixed(2));line.setAttribute('y2',ey.toFixed(2));
+      }
+      const entry=report.find(r=>r.name===tg.textContent?.trim());
+      if(entry){entry.center=[+cx.toFixed(1),+cy.toFixed(1)];entry.pathCost=+pathCost(b,4.2).toFixed(2);entry.gap=+distBox(x,y,b).toFixed(1);}
+    }
     const layer=svg.querySelector('g[clip-path]')!;
     for(const g of groups){
       for(const line of [...g.querySelectorAll(':scope > line')])layer.insertBefore(line,g.closest('a')??g);
