@@ -42,7 +42,8 @@ const dropEarlyNote = (s: string) => /Last call for .+ drop bags/i.test(s)
   : '';
 const DROP_NOTE_PRINT = '<p class="cv-dropnote-pr">Drop bags are due early so volunteer campers can drive the long way to their remote camps before nightfall.</p>';
 /** Finish events in the calendar are the finish cutoffs (same times as cutoffs.json / RunSignup). */
-const evTitle = (s: string) => /\bFinish$/.test(s) ? `${s} cutoff` : s;
+// a trailing " (mm:ss/mi)" pace (Google Calendar titles, Dec 30 2026) stays at the end: "🛑 55K Finish (19:49/mi)" -> "🛑 55K Finish cutoff (19:49/mi)"
+const evTitle = (s: string) => s.replace(/\bFinish(\s*\(\d+:\d\d\/mi\))?$/, (_m, p) => `Finish cutoff${p ?? ""}`);
 /** Three category groups (Erik): Race day, Drop bags, Info (formerly Check-in & info). */
 export const CAT_CHIPS = [
   { id: 'race-day', emoji: '🟢', lab: 'Race day' },

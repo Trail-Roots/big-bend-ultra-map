@@ -149,7 +149,10 @@ if (hdEl && prof) {
       const v = routeAt(C.s, mile), x = CX(mile); g.style.display = ''; vl.setAttribute('x1', String(x)); vl.setAttribute('x2', String(x)); dot.setAttribute('cx', String(x)); dot.setAttribute('cy', String(CY(v[1])));
       const n = (C.cut as [number, number, string][]).find(([m]) => m >= mile - 1e-6 && m > 0);
       tx.setAttribute('text-anchor', 'start');
-      const ns = (C.stops as [number, string][]).find(([m]) => m > mile + 0.05), near = (C.cut as [number, number, string][]).find(([m]) => Math.abs(CX(m) - x) < 14);
+      const ns = (C.stops as [number, string][]).find(([m]) => m > mile + 0.05);
+      // over a cutoff / finish-cutoff time pill (finish pills are pushed left of the finish, and pill edges sit > 14 units from the station): that pill's own cutoff
+      const pill = (ev.target as Element).closest?.("g.cpcut") as SVGGElement | null, pillMi = pill ? +pill.dataset.mi! : NaN;
+      const near = Number.isFinite(pillMi) ? (C.cut as [number, number, string][]).find(([m]) => Math.abs(m - pillMi) < 0.01) : (C.cut as [number, number, string][]).find(([m]) => Math.abs(CX(m) - x) < 14);
       rich(tx as SVGTextElement, near ? [{ b: `${HD.courses[k] && (C.stops as [number, string][]).find(([m]) => Math.abs(m - near[0]) < 0.01)?.[1]} · mi ${near[0].toFixed(1)}` }, { b: `Cutoff ${fmt(st + near[1])}`, l: `${pace(near[1] / near[0])}/mi from the start`, c: C.color }]
         : [{ b: `${v[0].toFixed(1)} mi`, l: ns ? `${(ns[0] - mile).toFixed(1)} mi to ${ns[1]}` : 'at the finish' }], 21); void n;
       const bb = (tx as SVGTextElement).getBBox(); bx.setAttribute('x', String(bb.x - 5)); bx.setAttribute('y', String(bb.y - 3)); bx.setAttribute('width', String(bb.width + 10)); bx.setAttribute('height', String(bb.height + 6));

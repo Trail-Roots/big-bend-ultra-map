@@ -27,7 +27,7 @@ export function eventLd(ctx: any) {
   const sf = ctx.stations.stations['S/F']; if (!/^Barton Warnock/.test(sf.long)) throw new Error('[event ld] S/F station moved: ' + sf.long);
   const place = { '@type': 'Place', geo: { '@type': 'GeoCoordinates', latitude: sf.lonlat[1], longitude: sf.lonlat[0] }, name: 'Barton Warnock Visitor Center, Big Bend Ranch State Park', address: { '@type': 'PostalAddress', streetAddress: '21800 FM170', addressLocality: 'Terlingua', addressRegion: 'TX', postalCode: '79852', addressCountry: 'US' } };
   const org = { '@type': 'Organization', name: 'Trail Roots', url: 'https://trailroots.com/' }; // homepage JSON-LD (SportsOrganization) has no @id to reference
-  const sub = order.map((k) => { const st = one(new RegExp(`^\\S+ ${k} Race Start$`)), fin = one(new RegExp(`^\\S+ ${k} Finish$`)), f = TIERS(k);
+  const sub = order.map((k) => { const st = one(new RegExp(`^\\S+ ${k} Race Start$`)), fin = one(new RegExp(`^\\S+ ${k} Finish(?: \\(\\d+:\\d\\d/mi\\))?$`)), f = TIERS(k);
     const mi = ctx.courses.courses[k].distance_mi as number, gain = totalGain(ctx, k) as number;
     if (!st.loc.startsWith('Barton Warnock') || !fin.loc.startsWith('Barton Warnock')) throw new Error('[event ld] ' + k + ' start/finish not at Barton Warnock');
     return { '@type': 'SportsEvent', name: `Big Bend Ultra 2027 ${k}`, sport: 'Trail running', startDate: at(st.a), endDate: at(fin.a), eventStatus: 'https://schema.org/EventScheduled', eventAttendanceMode: 'https://schema.org/OfflineEventAttendanceMode', location: place, organizer: org, url: RACE_URL, image: IMAGE,
