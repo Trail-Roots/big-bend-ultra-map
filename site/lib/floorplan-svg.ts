@@ -1,3 +1,4 @@
+import { convertRouteParking } from "./floorplan-nopark";
 import { northIcon } from './north';
 import { icon } from './icons';
 // Both floor plans show Erik's drawing (sources/floorplan.svg, copied byte-for-byte to dist/plans/floorplan.svg) as an
@@ -16,7 +17,7 @@ export function greenParking(svg: string) {
 /** Display-copy edits (sources/floorplan.svg stays byte-identical):
  *  - drop-off zone label adds "No unattended vehicles"
  *  - "Saturday Packet Pick Up" label + leader move up/left so they are fully inside the finish-area view
- *  - no-parking signs on the parking shoulder, one parking space each side of where the race route crosses FM 170 */
+ *  - no-parking stalls where the race trail crosses the roadside parking */
 function planEdits(svg: string) {
   const dropOld = '>drop-off zone only</text>';
   if (!svg.includes(dropOld)) throw new Error('[floorplan] drop-off label not found');
@@ -32,10 +33,7 @@ function planEdits(svg: string) {
   const txtOld = '<g transform="matrix(1,0,0,1,588,813)">';
   if (!svg.includes(txtOld)) throw new Error('[floorplan] packet pickup label not found');
   svg = svg.replace(txtOld, '<g transform="matrix(1,0,0,1,400,736)">');
-  // no-parking signs: south parking shoulder of FM 170 beside the route crossing, one parking space (~16 units) each side of the route line
-  const sign = (x: number, y: number) => '<g class="route-nopark" transform="translate(' + x + ' ' + y + ') scale(0.5)"><circle cx="0" cy="0" r="18" style="fill:white;stroke:rgb(220,38,38);stroke-width:3.6px;"/><g transform="matrix(1,0,0,1,0,6)"><text x="-6.003px" y="0px" style="font-family:Helvetica;font-weight:700;font-size:18px;fill:rgb(30,41,59);">P</text></g><path d="M-12.5,-12.5L12.5,12.5" style="fill:none;fill-rule:nonzero;stroke:rgb(220,38,38);stroke-width:3.6px;stroke-linecap:round;"/></g>';
-  const close = svg.lastIndexOf('</svg>');
-  svg = svg.slice(0, close) + '<g id="route-crossing-no-parking">' + sign(976, 1974) + sign(1058, 1961) + '</g>' + svg.slice(close);
+  svg = convertRouteParking(svg);
   return svg;
 }
 
