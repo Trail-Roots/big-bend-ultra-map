@@ -387,7 +387,11 @@ if (hdEl && prof) {
   const suspend = () => { user = true; stop(); };
   const resume = () => { user = false; start(); };
   // profile: distance hover (unchanged)
-  prof.addEventListener('pointermove', move); prof.addEventListener('pointerdown', (e) => { suspend(); clearTime(); move(e); });
+  // Re-entering the embedded page may deliver pointermove without pointerenter.
+  prof.addEventListener('pointermove', (e: PointerEvent) => {
+    if (flowProf() && !user && (e.pointerType === 'mouse' || e.buttons)) { suspend(); clearTime(); }
+    move(e);
+  }); prof.addEventListener('pointerdown', (e) => { suspend(); clearTime(); move(e); });
   prof.addEventListener('pointerenter', () => { suspend(); clearTime(); });
   prof.addEventListener('pointerleave', (e) => { if (e.pointerType === 'mouse') { if (!(flowPinned && flowProf())) { hide(); resume(); } } });
   prof.addEventListener('pointerup', (e) => { if (e.pointerType !== 'mouse') setTimeout(() => { if (!(flowPinned && flowProf())) { hide(); resume(); } }, 1500); });
