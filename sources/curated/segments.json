@@ -2269,7 +2269,7 @@
    ]
   },
   {
-   "code": "4A",
+   "code": "5D",
    "name": "Fresno Canyon Rd North",
    "from": "Fresno Canyon Rd Jct",
    "to": "Righthand Shutup Aid",
@@ -2585,7 +2585,7 @@
    ]
   },
   {
-   "code": "4B",
+   "code": "4A",
    "name": "Old Government Rd",
    "from": "Buena Suerte / Old Gov't Jct",
    "to": "Rincon Junction",
@@ -3775,7 +3775,7 @@
    ]
   },
   {
-   "code": "4C",
+   "code": "4B",
    "name": "Chimney Rock Cutoff",
    "from": "Chimney Rock / Rincon Loop Jct",
    "to": "Fresno Canyon Rd Jct",
@@ -4391,7 +4391,7 @@
    ]
   },
   {
-   "code": "4D",
+   "code": "4C",
    "name": "Fresno Canyon Rd (Mid)",
    "from": "Rincon Junction",
    "to": "Righthand Shutup Aid",
@@ -4686,7 +4686,7 @@
    ]
   },
   {
-   "code": "4E",
+   "code": "4D",
    "name": "Fresno Canyon Rd South",
    "from": "Rincon Junction",
    "to": "Whit Roy Aid",
