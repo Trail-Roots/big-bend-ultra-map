@@ -203,6 +203,17 @@ if (prof && main) {
     if (key) later(() => highlightStation(key, true));
   });
 
+  let profileHovered = false;
+  prof.addEventListener('pointerenter', e => { profileHovered = e.pointerType === 'mouse'; });
+  prof.addEventListener('pointermove', e => { profileHovered = e.pointerType === 'mouse'; });
+  prof.addEventListener('pointerleave', () => { profileHovered = false; });
+  addEventListener('message', e => {
+    if (parent === window || e.source !== parent || e.data?.type !== 'bbu-host-pointer-leave' || !profileHovered) return;
+    profileHovered = false;
+    if (flow()) prof!.dispatchEvent(new PointerEvent('pointerleave', { pointerType: 'mouse' }));
+    else if (active?.kind === 'station' && !active.pinned) clear();
+  });
+
   const dismiss = () => { press = null; if (active?.kind === 'station') clear(); };
   document.getElementById('stationbox')?.addEventListener('close', dismiss);
   document.addEventListener('keydown', e => { if (e.key === 'Escape' || e.key === 'Esc') dismiss(); });

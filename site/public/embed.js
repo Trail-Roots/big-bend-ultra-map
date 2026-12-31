@@ -212,6 +212,7 @@
     var escHtml = function(v){return String(v).replace(/&/g,'&amp;').replace(/"/g,'&quot;').replace(/</g,'&lt;');};
     mirror.onload = function() {
       var doc = mirror.contentDocument;
+      if(doc)doc.addEventListener('pointermove',function(e){if(e.pointerType==='mouse'&&f.contentWindow)f.contentWindow.postMessage({type:'bbu-host-pointer-leave'},origin);},{passive:true});
       if (!doc) return;
       doc.addEventListener('click', function(e) {
         var el = e.target.closest && e.target.closest('.topnav a,.topnav button');
@@ -295,6 +296,8 @@
   // touch: the first move of a host-page swipe tells the page to tuck its pinned navbar away before the scroll starts (passive: never blocks scrolling)
   addEventListener('pointerdown', function(e){ if(e.target !== f) f.contentWindow && f.contentWindow.postMessage({type:'bbu-dismiss-profile-tip'},origin); }, true);
   addEventListener('keydown', function(e){ if(e.key === 'Escape') f.contentWindow && f.contentWindow.postMessage({type:'bbu-dismiss-profile-tip'},origin); }, true);
+  // Crossing out of the iframe straight onto the host page does not always fire a leave event inside it.
+  addEventListener('pointermove', function(e){ if(e.pointerType === 'mouse' && e.target !== f && f.contentWindow) f.contentWindow.postMessage({type:'bbu-host-pointer-leave'},origin); }, {passive:true});
   var tm = false; addEventListener('touchstart', function () { tm = false; }, { passive: true });
   addEventListener('touchmove', function () { if (tm || full || !f.contentWindow) return; tm = true; f.contentWindow.postMessage({ type: 'bbu-host-touchmove' }, origin); }, { passive: true });
   f.addEventListener('load', function () { send(true); pos(); });
