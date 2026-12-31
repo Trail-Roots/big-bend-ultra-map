@@ -253,7 +253,7 @@ export function applyFlowView(on: boolean) {
       });
       return lineCache;
     };
-    type Hit = { code: string; mile: number; x: number; y: number };
+    type Hit = { code: string; mile: number; x: number; y: number; overlapping: string[] };
     const segmentAt = (e: PointerEvent): Hit | null => {
       const ctm = prof.getScreenCTM(); if (!ctm) return null;
       const bounds = prof.getBoundingClientRect();
@@ -271,6 +271,7 @@ export function applyFlowView(on: boolean) {
       // Leave a boundary for the following segment, except at the end of the course.
       const next = FP.passes.findIndex(q => mile >= q[1] && mile < q[2]);
       let code: string | null = null, best = Infinity;
+      const overlapping = new Set<string>();
       for (const line of lines()) {
         const pts = line.pts;
         for (let i = 1; i < pts.length; i++) {
@@ -282,6 +283,7 @@ export function applyFlowView(on: boolean) {
           }
           const y = bx === ax ? (Math.max(Math.min(p.y, Math.max(ay, by)), Math.min(ay, by))) : ay + (by - ay) * (p.x - ax) / (bx - ax);
           const d = Math.abs(p.y - y);
+          if (FP.segs[line.code]) overlapping.add(line.code);
           if (d < best) { best = d; code = line.code; }
         }
       }
@@ -294,7 +296,8 @@ export function applyFlowView(on: boolean) {
         }
       }
       if (!code || !FP.segs[code]) return null;
-      return { code, mile, x: p.x, y: p.y };
+      overlapping.delete(code);
+      return { code, mile, x: p.x, y: p.y, overlapping: [...overlapping] };
     };
     const hdProfile = JSON.parse(document.getElementById('hoverdata')?.textContent || '{}').profile;
     prof.addEventListener('profilescale', e => { const d = (e as CustomEvent).detail; hdProfile.x = d.x; });
@@ -334,7 +337,7 @@ export function applyFlowView(on: boolean) {
         renderedCode = code;
       }
       tip.hidden = false;
-      highlightSegment(code);
+      highlightSegment(code, hit.overlapping);
       anchor = { x: hit.x, y: hit.y };
       positionSegment();
     };
@@ -345,7 +348,7 @@ export function applyFlowView(on: boolean) {
       if (pin) pin.style.display = 'none';
       if (!same) renderSegment(hit);
       tip.dataset.pinned = hit.code;
-      highlightSegment(hit.code);
+      highlightSegment(hit.code, hit.overlapping);
       prof.dispatchEvent(new CustomEvent('flowpin', { detail: { mile: hit.mile } }));
     };
     prof.addEventListener('flowhit', e => { const d = (e as CustomEvent).detail; d.hit = segmentAt(d.ev); });

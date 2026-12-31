@@ -52,29 +52,39 @@ function relative(from: SVGGraphicsElement, to: SVGGraphicsElement): DOMMatrix |
 }
 const matrixString = (m: DOMMatrix) => 'matrix(' + [m.a, m.b, m.c, m.d, m.e, m.f].join(' ') + ')';
 
-export function highlightSegment(code: string) {
+export function highlightSegment(code: string, overlapping: string[] = []) {
   if (!main || !flow()) return;
-  if (active?.kind === 'segment' && active.key === code) return;
+  const codes = [...new Set([code, ...overlapping])];
+  const signature = codes.join(',');
+  if (active?.kind === 'segment' && active.key === code && (layer?.getAttribute('data-highlight-segments') ?? code) === signature) return;
   clear();
   const access = main.querySelector<SVGGElement>('g.layer[data-layer="access"].flow-routes');
   if (!access) return;
-  const paths = [...access.querySelectorAll<SVGGElement>('g.sweeproute')]
-    .filter(g => g.getAttribute('data-sweep-seg') === code)
-    .flatMap(g => [...g.querySelectorAll<SVGPathElement>('path')]);
-  if (!paths.length) return;
+  const groups = codes.map(c => {
+    const paths = [...access.querySelectorAll<SVGGElement>('g.sweeproute')]
+      .filter(g => g.getAttribute('data-sweep-seg') === c)
+      .flatMap(g => [...g.querySelectorAll<SVGPathElement>('path')]);
+    return { code: c, paths };
+  }).filter(g => g.paths.length);
+  if (!groups.length) return;
   active = { kind: 'segment', key: code, pinned: false };
   const g = makeLayer(access, 'segment', code);
-  const color = FP?.segs[code]?.color || paths[0].getAttribute('stroke') || '#2a2a2a';
+  if (codes.length > 1) g.setAttribute('data-highlight-segments', signature);
   for (const [extra, opacity] of [[18, .14], [10, .32]]) {
-    for (const p of paths) {
-      const cs = getComputedStyle(p);
-      const width = parseFloat(cs.strokeWidth) || parseFloat(p.getAttribute('stroke-width') || '6');
-      const h = add(g, 'path', {
-        d: p.getAttribute('d') || '', fill: 'none', stroke: color,
-        'stroke-width': width + extra, opacity, 'stroke-linecap': 'round', 'stroke-linejoin': 'round',
-      });
-      const m = relative(p, g);
-      if (m && !m.isIdentity) h.setAttribute('transform', matrixString(m));
+    for (const { code: c, paths } of groups) {
+      const color = FP?.segs[c]?.color || paths[0].getAttribute('stroke') || '#2a2a2a';
+      for (const p of paths) {
+        const cs = getComputedStyle(p);
+        const width = parseFloat(cs.strokeWidth) || parseFloat(p.getAttribute('stroke-width') || '6');
+        const attrs: Record<string, string | number> = {
+          d: p.getAttribute('d') || '', fill: 'none', stroke: color,
+          'stroke-width': width + extra, opacity, 'stroke-linecap': 'round', 'stroke-linejoin': 'round',
+        };
+        if (codes.length > 1) attrs['data-segment'] = c;
+        const h = add(g, 'path', attrs);
+        const m = relative(p, g);
+        if (m && !m.isIdentity) h.setAttribute('transform', matrixString(m));
+      }
     }
   }
 }
