@@ -19,7 +19,7 @@ export function fitPrintedFlow() {
   const gap = 12;
   const remaining = pr.height - used - 10 - gap - 1;
   const width = page.getBoundingClientRect().width;
-  const pHeight = Math.floor(remaining * 0.49), tHeight = Math.floor(remaining - pHeight);
+  const pHeight = Math.min(Math.floor(remaining * 0.49), Math.round(width * 0.45)) /* wide, shallow proportions of the website profile */, tHeight = Math.floor(remaining - pHeight);
   wrap.style.margin = '10px 0 ' + gap + 'px';
   wrap.style.width = '100%';
 
