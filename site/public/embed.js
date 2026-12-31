@@ -186,6 +186,16 @@
     n.removeAttribute('style');
     n.classList.remove('navhide', 'navshow');
     n.classList.add('pinned');
+    // This copied navbar belongs to the host origin, where browsers ignore download on cross-origin PDF links.
+    Array.prototype.forEach.call(n.querySelectorAll('a[href]'), function(a) {
+      var href = a.getAttribute('href') || '';
+      if (/\.pdf(?:[?#].*)?$/i.test(href)) {
+        a.setAttribute('href', new URL(href, base.href).href);
+        a.setAttribute('target', '_blank');
+        a.setAttribute('rel', 'noopener');
+        a.removeAttribute('download');
+      }
+    });
     if (old) old.replaceWith(n); else doc.body.appendChild(n);
     if (focused >= 0) { var focus = n.querySelectorAll('a,button')[focused]; if (focus) focus.focus({preventScroll:true}); }
     mirrorSize();

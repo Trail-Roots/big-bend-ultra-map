@@ -426,6 +426,23 @@ addEventListener('afterprint', syncLogo);
 initZoom();
 
 
+// PDF downloads: keep the native download when supported; otherwise open a separate tab, never inside this page.
+{ const prepare = (e: Event) => {
+    const a = e.target instanceof Element ? e.target.closest('a') : null;
+    if (!a) return;
+    const href = a.getAttribute('href') || a.getAttribute('xlink:href');
+    if (!href) return;
+    try {
+      if (!/\.pdf$/i.test(new URL(href, document.baseURI).pathname)) return;
+    } catch { return; }
+    a.setAttribute('target', '_blank');
+    a.setAttribute('rel', 'noopener');
+  };
+  document.addEventListener('click', prepare, true);
+  document.addEventListener('auxclick', prepare, true);
+}
+
+
 // ---- course pages: print one course only ----
 // print = the generated PDFs (single source of truth): open them in a new tab to print from there
 document.querySelectorAll<HTMLButtonElement>('button.printone').forEach((b) => b.addEventListener('click', () => { open(`course-${b.dataset.course}.pdf`, '_blank'); }));
