@@ -8,7 +8,7 @@ import { icon } from '../lib/icons';
 // (history) Web: ONE section with a right-aligned view toggle (Race calendar = default | Race timeline | Race parking | Race finish); only the active
 // view shows. The calendar view has a race filter (one race + universal events). Print: unchanged, this section prints only the race-day
 // timeline page (always expanded); the calendar prints from the map section (page 3) and the plans from 36-finish / 37-parking.
-export const meta = { id: 'timeline', title: 'Flow' };
+export const meta = { id: 'timeline', title: 'Crew' };
 export const VW_AR_D = 1.634, VW_AR_N = 0.703;
 const NOTICES = `<p class="tow-notice" style="border-left:4px solid #c4161c;background:#fbeeee;padding:6px 10px;margin:8px 0;font-weight:600">Park fully off the pavement. If any part of your vehicle is over the pavement, it may be towed or ticketed.</p>
 <p class="infobox"><b>Only Bibbed Runners Allowed On Course</b></p>`;
@@ -35,7 +35,7 @@ ${NOTICES}
 const PARK_LEG = () => planLegend([[SW.parkZone(), 'Parking zone'], [SW.parkSign(), 'Parking'], [SW.noParkZone(), 'No parking zone'], [SW.noParkSign(), 'No parking'], [SW.trail(), 'Trail'], [SW.sf(), 'Start / Finish line'], [SW.gate(), 'Restricted entry gate'], [SW.radio(), 'Radio Command'], [SW.restroom(), 'Lavatories']]);
 /** print-only race-day timeline page (always expanded); hidden on screen (the web shows the timeline in the map sheet's views) */
 export function render(c: Ctx) {
-  return `<div class="doc tlpage"><div class="tl-head"><h2>Flow</h2></div>
+  return `<div class="doc tlpage"><div class="tl-head"><h2>Crew</h2></div>
   <p class="note tl-note">Busiest times at each aid station (modelled per 15 min) and runners on course through race day.</p>
   <div class="tlbox" id="tl-body">${renderTimeline(c)}</div></div>`;
 }
