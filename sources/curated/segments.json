@@ -4398,7 +4398,7 @@
    "miles": 2.7,
    "pathType": "4x4",
    "sweep": "3:46 PM",
-   "color": "#332288",
+   "color": "#882255",
    "labelInk": "#ffffff",
    "vertices": [
     [
@@ -8036,7 +8036,7 @@
    "miles": 0.34,
    "pathType": "Foot + bike",
    "sweep": "4:30 PM",
-   "color": "#00A6D6",
+   "color": "#CC79A7",
    "labelInk": "#111111",
    "vertices": [
     [
