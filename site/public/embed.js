@@ -293,6 +293,8 @@
   function pos() { if (raf || full) return; raf = requestAnimationFrame(function () { raf = 0; if (f.contentWindow) { var fr = f.getBoundingClientRect(), chrome = hostChromeHeight(); mirrorUpdate(fr.top, chrome); f.contentWindow.postMessage({ type: 'bbu-host-scroll', top: fr.top, chrome: chrome }, origin); } }); }
   addEventListener('scroll', pos, { passive: true });
   // touch: the first move of a host-page swipe tells the page to tuck its pinned navbar away before the scroll starts (passive: never blocks scrolling)
+  addEventListener('pointerdown', function(e){ if(e.target !== f) f.contentWindow && f.contentWindow.postMessage({type:'bbu-dismiss-profile-tip'},origin); }, true);
+  addEventListener('keydown', function(e){ if(e.key === 'Escape') f.contentWindow && f.contentWindow.postMessage({type:'bbu-dismiss-profile-tip'},origin); }, true);
   var tm = false; addEventListener('touchstart', function () { tm = false; }, { passive: true });
   addEventListener('touchmove', function () { if (tm || full || !f.contentWindow) return; tm = true; f.contentWindow.postMessage({ type: 'bbu-host-touchmove' }, origin); }, { passive: true });
   f.addEventListener('load', function () { send(true); pos(); });

@@ -200,7 +200,7 @@ export function applyFlowView(on: boolean) {
 // Flow elevation profile: click or tap a segment-transition point to locate it on the main map and offer its Google Maps link.
 {
   const prof = document.querySelector<SVGSVGElement>('svg.profile');
-  const FP = JSON.parse(document.getElementById('flowprofdata')?.textContent || 'null') as null | { junctions: { name: string; mile: number; url: string; before: string; after: string; mapMile?: number }[]; passes: [string, number, number][]; segs: Record<string, { name: string; miles: number; sweep: string; color: string; start: { url: string; name: string }; end: { url: string; name: string } }>; hoverBranches: { pts: number[][]; code: string }[]; b2: { split: number } | null };
+  const FP = JSON.parse(document.getElementById('flowprofdata')?.textContent || 'null') as null | { junctions: { name: string; mile: number; url: string; before: string; after: string; mapMile?: number }[]; passes: [string, number, number][]; segs: Record<string, { name: string; miles: number; sweep: string; color: string; labelInk: string; trail: string; start: { url: string; name: string }; end: { url: string; name: string } }>; hoverBranches: { pts: number[][]; code: string }[]; b2: { split: number } | null };
   const main = document.querySelector<SVGSVGElement>('svg.mainmap');
   if (prof && FP && main) {
     const NS = 'http://www.w3.org/2000/svg';
@@ -243,77 +243,110 @@ export function applyFlowView(on: boolean) {
       tip.style.left = Math.min(Math.max(6, p.x - w / 2), innerWidth - w - 6) + 'px';
       tip.style.top = Math.min(innerHeight - h - 6, p.y - h - 12 >= 6 ? p.y - h - 12 : Math.max(6, p.y + 12)) + 'px';
     };
-    const pinSegment = (e: PointerEvent) => {
-      const ctm = prof.getScreenCTM(); if (!ctm) return;
-      const p = new DOMPoint(e.clientX, e.clientY).matrixTransform(ctm.inverse());
-      const hd = JSON.parse(document.getElementById('hoverdata')?.textContent || '{}');
-      const pr = hd.profile; if (!pr) return;
-      const mile = pr.x[0] + p.x / pr.W * (pr.x[1] - pr.x[0]);
-      const target = actualAt(e);
-      if (target?.closest('g.pcall, .plegend')) return;
-      let code: string | null = null;
-      const named = target?.closest<SVGElement>('g.flowprof .fseglab[data-seg]');
-      const direct = !!named && named.classList.contains('fseglab');
-      if (direct) code = named!.getAttribute('data-seg');
-      else {
-        const hit = (FP.hoverBranches ?? []).find(br => br.pts.some(([bx, by], i, pts) => {
-          if (!i) return false;
-          const [ax, ay] = pts[i - 1], dx = bx - ax, dy = by - ay, l = dx * dx + dy * dy;
-          const t = l ? Math.max(0, Math.min(1, ((p.x - ax) * dx + (p.y - ay) * dy) / l)) : 0;
-          return Math.hypot(p.x - ax - t * dx, p.y - ay - t * dy) < 7;
-        }));
-        if (hit) code = hit.code;
-        else if (target?.closest('.f20klab')) code = '2B';
-        else if (mile >= 0) {
-          const ps = FP.passes.find((q, i) => mile >= q[1] && (mile < q[2] || i === FP.passes.length - 1));
-          if (ps && mile <= FP.passes[FP.passes.length - 1][2] + 0.01) code = ps[0];
-        }
-      }
-      if (!code || !FP.segs[code]) return;
-      const sg = FP.segs[code];
-      let shownMile = mile;
-      if (direct || (code === '2B' && target?.closest('.f20klab'))) {
-        if (code === '2B') shownMile = FP.b2?.split ?? mile;
-        else {
-          const candidates = FP.passes.filter(q => q[0] === code);
-          const ps = candidates.reduce((a, b) => Math.abs((b[1] + b[2]) / 2 - mile) < Math.abs((a[1] + a[2]) / 2 - mile) ? b : a);
-          shownMile = (ps[1] + ps[2]) / 2;
-        }
-      }
-      const course = hd.courses['100K'];
-      let v: number[] | undefined;
-      for (const q of (course?.s ?? []) as number[][]) if (!v || Math.abs(q[0] - shownMile) < Math.abs(v[0] - shownMile)) v = q;
-      tip.innerHTML = '';
-      const position = document.createElement('div');
-      const value = document.createElement('b');
-      value.textContent = (v ? v[0] : shownMile).toFixed(1) + ' mi';
-      const next = (course?.stops as [number, string][] | undefined)?.find(([m]) => m > (v ? v[0] : shownMile) + 0.05);
-      position.append(value, document.createTextNode(' ' + (next && v ? (next[0] - v[0]).toFixed(1) + ' mi to ' + next[1] : 'at the finish')));
-      const title = document.createElement('div');
-      title.className = 'fp-segment';
-      const name = document.createElement('b'); name.textContent = code + ' ' + sg.name;
-      name.style.color = sg.color;
-      // Light segment colours (e.g. yellow) need darker text to remain readable on white.
-      const rgb = [1, 3, 5].map(i => parseInt(sg.color.slice(i, i + 2), 16) / 255);
-      if (rgb[0] * .299 + rgb[1] * .587 + rgb[2] * .114 > .58) name.style.color = '#222';
-      title.append(name, document.createTextNode(' ' + sg.miles.toFixed(2) + ' mi · sweep ' + sg.sweep));
-      const links = document.createElement('div'); links.className = 'fp-links';
-      (['start', 'end'] as const).forEach(side => {
-        const a = document.createElement('a');
-        a.href = sg[side].url; a.target = '_blank'; a.rel = 'noopener';
-        a.className = 'fj-link'; a.dataset.endpoint = code + ':' + (side === 'start' ? 'from' : 'to');
-        a.setAttribute('aria-label', (side === 'start' ? 'Start: ' : 'End: ') + sg[side].name + ' (Google Maps)');
-        a.innerHTML = PIN + ' ' + (side === 'start' ? 'Start' : 'End');
-        links.append(a);
+    let lineCache: { code: string; branch: boolean; pts: number[][] }[] | null = null;
+    const lines = () => {
+      if (!lineCache) lineCache = [...prof.querySelectorAll<SVGPathElement>('g.flowprof path.fseg')].map(path => {
+        const nums = (path.getAttribute('d')!.match(/-?\d*\.?\d+(?:e[-+]?\d+)?/gi) || []).map(Number);
+        const pts: number[][] = [];
+        for (let i = 0; i + 1 < nums.length; i += 2) pts.push([nums[i], nums[i + 1]]);
+        return { code: path.dataset.seg || '', branch: path.classList.contains('f20kbranch'), pts };
       });
-      tip.append(position, title, links);
-      tip.dataset.pinned = code;
-      tip.hidden = false;
-      anchor = { x: p.x, y: p.y };
-      positionSegment();
-      prof.dispatchEvent(new CustomEvent('flowpin', { detail: { mile: shownMile } }));
+      return lineCache;
     };
+    type Hit = { code: string; mile: number; x: number; y: number };
+    const segmentAt = (e: PointerEvent): Hit | null => {
+      const ctm = prof.getScreenCTM(); if (!ctm) return null;
+      const bounds = prof.getBoundingClientRect();
+      if (e.clientX < bounds.left || e.clientX > bounds.right || e.clientY < bounds.top || e.clientY > bounds.bottom) return null;
+      const target = actualAt(e);
+      if (!target || !prof.contains(target)) return null;
+      if (target.closest('g.pcall, .plegend, g.fj')) return null;
+      const p = new DOMPoint(e.clientX, e.clientY).matrixTransform(ctm.inverse());
+      const pr = hdProfile;
+      const mile = pr.x[0] + p.x / pr.W * (pr.x[1] - pr.x[0]);
+      const named = target.closest<SVGElement>('g.flowprof .fseglab[data-seg]');
+      let code: string | null = named?.getAttribute('data-seg') ?? null;
+      if (!code && target.closest('.f20klab')) code = '2B';
+      if (!code) {
+        const scale = Math.hypot(ctm.a, ctm.b) || 1, tolerance = e.pointerType === 'mouse' ? 10 : 16;
+        let best = Infinity, branchBest = Infinity, branchCode: string | null = null;
+        for (const line of lines()) {
+          const pts = line.pts;
+          for (let i = 1; i < pts.length; i++) {
+            const [ax, ay] = pts[i - 1], [bx, by] = pts[i];
+            const dx = bx - ax, dy = by - ay, l = dx * dx + dy * dy;
+            if ((p.x - Math.max(ax, bx)) * scale > tolerance || (Math.min(ax, bx) - p.x) * scale > tolerance) continue;
+            const t = l ? Math.max(0, Math.min(1, ((p.x - ax) * dx + (p.y - ay) * dy) / l)) : 0;
+            const d = Math.hypot(p.x - ax - t * dx, p.y - ay - t * dy) * scale;
+            if (line.branch) { if (d < branchBest) { branchBest = d; branchCode = line.code; } }
+            else if (d < best) { best = d; code = line.code; }
+          }
+        }
+        if (branchCode && branchBest <= tolerance && branchBest <= best + 1) { code = branchCode; best = branchBest; }
+        if (best > tolerance) code = null;
+      }
+      if (!code || !FP.segs[code]) return null;
+      return { code, mile, x: p.x, y: p.y };
+    };
+    const hdProfile = JSON.parse(document.getElementById('hoverdata')?.textContent || '{}').profile;
+    prof.addEventListener('profilescale', e => { const d = (e as CustomEvent).detail; hdProfile.x = d.x; });
+    let renderedCode: string | null = null;
+    const isSegmentTip = () => !!tip.querySelector('.fp-segment');
+    const renderSegment = (hit: Hit) => {
+      const code = hit.code, sg = FP.segs[code];
+      if (renderedCode !== code || !isSegmentTip()) {
+        tip.innerHTML = '';
+        tip.classList.add('fp-tip');
+        const title = document.createElement('div');
+        title.className = 'fp-segment';
+        const sourceBadge = [...document.querySelectorAll<HTMLElement>('.flow-segments .pill')].find(el => el.textContent === code);
+        let badge = sourceBadge?.cloneNode(true) as HTMLElement | undefined;
+        if (badge && sourceBadge) badge.style.lineHeight = getComputedStyle(sourceBadge).lineHeight;
+        if (!badge) { badge = document.createElement('span'); badge.className = 'pill'; badge.style.background = sg.color; badge.style.color = sg.labelInk; badge.textContent = code; }
+        const name = document.createElement('b'); name.textContent = sg.name;
+        title.append(badge, name);
+        const details = document.createElement('div');
+        details.className = 'fp-details';
+        details.textContent = sg.miles.toFixed(2) + ' mi · ' + sg.trail + ' · Sweep ' + sg.sweep;
+        const links = document.createElement('div'); links.className = 'fp-links';
+        (['start', 'end'] as const).forEach(side => {
+          const a = document.createElement('a');
+          a.href = sg[side].url; a.target = '_blank'; a.rel = 'noopener';
+          a.className = 'fj-link'; a.dataset.endpoint = code + ':' + (side === 'start' ? 'from' : 'to');
+          a.setAttribute('aria-label', (side === 'start' ? 'Start: ' : 'End: ') + sg[side].name + ' (Google Maps)');
+          a.innerHTML = PIN + ' ' + (side === 'start' ? 'Start' : 'End');
+          links.append(a);
+        });
+        tip.append(title, details, links);
+        renderedCode = code;
+      }
+      tip.hidden = false;
+      anchor = { x: hit.x, y: hit.y };
+      positionSegment();
+    };
+    const pinSegment = (e: PointerEvent) => {
+      const hit = segmentAt(e); if (!hit) { hide(); return; }
+      const same = !tip.hidden && isSegmentTip() && renderedCode === hit.code && !!anchor &&
+        Math.abs(anchor.x - hit.x) < .01 && Math.abs(anchor.y - hit.y) < .01;
+      if (pin) pin.style.display = 'none';
+      if (!same) renderSegment(hit);
+      tip.dataset.pinned = hit.code;
+      prof.dispatchEvent(new CustomEvent('flowpin', { detail: { mile: hit.mile } }));
+    };
+    prof.addEventListener('flowhit', e => { const d = (e as CustomEvent).detail; d.hit = segmentAt(d.ev); });
+    prof.addEventListener('pointermove', e => {
+      if (!flow() || tip.dataset.pinned) return;
+      if (!tip.hidden && !isSegmentTip()) return; // leave an open junction tooltip alone
+      if (e.pointerType !== 'mouse' && !e.buttons) return;
+      const hit = segmentAt(e);
+      if (hit) renderSegment(hit); else if (isSegmentTip()) hide();
+    });
+    prof.addEventListener('pointerleave', e => {
+      if (e.pointerType === 'mouse' && !tip.dataset.pinned && isSegmentTip()) hide();
+    });
+    prof.addEventListener('pointercancel', () => { if (!tip.dataset.pinned && isSegmentTip()) hide(); });
     const open = (g: SVGGElement) => {
+      tip.classList.remove('fp-tip'); renderedCode = null;
       const j = FP.junctions[+g.dataset.j!];
       anchor = null; if (tip.dataset.pinned) { delete tip.dataset.pinned; prof!.dispatchEvent(new CustomEvent('flowpin', { detail: false })); }
       if (!j) return;
@@ -338,7 +371,7 @@ export function applyFlowView(on: boolean) {
     const actualAt = (e: PointerEvent): Element | null => {
       if (e.pointerType === 'mouse' || !flow()) return e.target instanceof Element ? e.target : null;
       const hits = document.elementsFromPoint(e.clientX, e.clientY);
-      return hits.find(el => prof!.contains(el)) ?? null;
+      return hits[0] && prof!.contains(hits[0]) ? hits[0] : null;
     };
     const eventJunction = (e: PointerEvent) => fjOf(actualAt(e));
     prof.addEventListener('pointerdown', e => { press = { x: e.clientX, y: e.clientY, g: eventJunction(e) }; if (press.g && flow()) e.stopPropagation(); }, true);
@@ -347,7 +380,8 @@ export function applyFlowView(on: boolean) {
       if (!press || !flow()) return;
       const moved = Math.hypot(e.clientX - press.x, e.clientY - press.y) > 6;
       if (g && press.g === g && !moved) { e.stopPropagation(); open(g); }
-      else if (!g && !moved) { hide(); if (e.button === 0 || e.pointerType !== 'mouse') pinSegment(e); }
+      else if (!g && !moved) { if (e.button === 0 || e.pointerType !== 'mouse') pinSegment(e); else hide(); }
+      else if (!tip.dataset.pinned) hide();
       press = null;
     }, true);
     // Prevent a mobile tap on the chart from activating a nearby station or junction
@@ -366,11 +400,33 @@ export function applyFlowView(on: boolean) {
       correctedTouch = null;
     }, true);
     prof.addEventListener('keydown', e => { const g = fjOf(e.target); if (g && flow() && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); open(g); } });
-    document.addEventListener('pointerdown', e => { if (!tip.hidden && !(e.target instanceof Node && (tip.contains(e.target) || fjOf(e.target)))) hide(); }, true);
-    addEventListener('scroll', () => { if (tip.hidden) return; if (tip.dataset.pinned) positionSegment(); else hide(); }, true);
+    window.addEventListener('pointerdown', e => {
+      const t = e.target instanceof Element ? e.target : null;
+      if (!t || !prof.contains(t)) {
+        press = null;
+        if (!t || !tip.contains(t)) hide();
+        return;
+      }
+      if (!flow()) { hide(); return; }
+      if (eventJunction(e)) {
+        if (tip.dataset.pinned) hide();
+        return;
+      }
+      const hit = segmentAt(e);
+      if (!hit) { hide(); return; }
+      if (tip.dataset.pinned === hit.code && anchor && Math.abs(anchor.x - hit.x) < .01 && Math.abs(anchor.y - hit.y) < .01) return;
+      if (pin) pin.style.display = 'none';
+      renderSegment(hit);
+      if (tip.dataset.pinned) tip.dataset.pinned = hit.code;
+    }, true);
+    window.addEventListener('pointerup', e => {
+      if (!(e.target instanceof Node && prof.contains(e.target))) press = null;
+    }, true);
+    addEventListener('scroll', () => { if (tip.hidden) return; if (anchor) positionSegment(); else hide(); }, true);
     document.addEventListener('keydown', e => { if ((e.key === 'Escape' || e.key === 'Esc') && !tip.hidden) hide(); });
     prof.addEventListener('pointercancel', () => { press = null; }, true);
-    addEventListener('resize', () => { if (!tip.hidden && tip.dataset.pinned) positionSegment(); });
+    addEventListener('resize', () => { if (!tip.hidden && anchor) positionSegment(); });
+    addEventListener('message', e => { if (parent !== window && e.source === parent && e.data?.type === 'bbu-dismiss-profile-tip') { press = null; hide(); } });
     new MutationObserver(() => { if (!flow()) hide(); }).observe(document.documentElement, { attributes: true, attributeFilter: ['class'] });
   }
 }

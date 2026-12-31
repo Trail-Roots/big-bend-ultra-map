@@ -1197,7 +1197,11 @@ svg.mainmap g.fj-pin.fj-flash circle:first-child{animation:fjflash 1.2s ease-out
 @media screen and (max-width:1099px){html.sweepview body .sec-map .profilebox#pb-prof > svg.profile{position:static;inset:auto}}
 /* Flow profile: pinned segment tooltip. */
 @media screen{html.sweepview #pb-prof > svg.profile g.flowprof .fseglab,html.sweepview #pb-prof > svg.profile g.flowprof .f20klab{pointer-events:all;cursor:pointer}}
-.fj-tip[data-pinned]{box-sizing:border-box;line-height:1.45;overflow-wrap:anywhere}
+.fj-tip.fp-tip{box-sizing:border-box;line-height:1.45;overflow-wrap:normal;width:max-content;max-width:calc(100vw - 12px)}
+.fj-tip.fp-tip .fp-segment{display:block;min-width:0}
+.fj-tip.fp-tip .fp-segment>b{overflow-wrap:anywhere;min-width:0}
+.fj-tip.fp-tip .fp-details{overflow-wrap:break-word}
+body .fj-tip.fp-tip .pill{box-sizing:border-box;margin:0 6px 0 0;flex:none;max-width:100%;line-height:10.75px;overflow-wrap:normal}
 .fj-tip .fp-links{display:flex;gap:16px;margin-top:3px}
 .fj-tip .fp-links a.fj-link{padding:2px 0}
 @media(pointer:coarse){.fj-tip .fp-links a.fj-link{padding:6px 4px}}
