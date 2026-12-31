@@ -46,6 +46,17 @@ const exactCutoff = (sweep: string) => {
   return `${h24 % 12 || 12}:${String(mi).padStart(2, '0')} ${h24 < 12 ? 'AM' : 'PM'}`;
 };
 
+// Per-segment sweep-release overrides, keyed by segment name. Cutoffs themselves stay unchanged.
+const sweepReleaseOverrides: Record<string, { cutoff: { course: string; station: string; visit: number }; openingStation: string }> = def.sweepReleaseOverrides ?? {};
+for (const name of Object.keys(sweepReleaseOverrides)) {
+  if (!def.segments.some((s: any) => s.name === name)) throw new Error('[segments] sweep-release override for unknown segment ' + name);
+}
+const cutoffFor = (ref: any, code: string): string => {
+  const visit = ref && (rd('content/cutoffs.json')[ref.course] ?? []).filter((q: any) => q.station === ref.station)[ref.visit - 1];
+  if (!visit || !/^\d{1,2}:\d{2} (AM|PM)$/.test(visit.cutoff)) throw new Error('[segments] unresolved sweep cutoff for ' + code);
+  return visit.cutoff;
+};
+
 const features = def.segments.map((s: any) => {
   const coordinates = s.vertices.map(resolve);
   const runs = s.runs.map((r: any) => ({ cls: r.cls, miles: +len(coordinates.slice(r.from, r.to + 1)).toFixed(3), coordinates: coordinates.slice(r.from, r.to + 1) }));
@@ -55,14 +66,16 @@ const features = def.segments.map((s: any) => {
   if (s.miles === null) props.miles = +len(coordinates).toFixed(2);
   // A sweep may reference a station cutoff, resolved from the current course cutoff data.
   if (s.sweep && typeof s.sweep === 'object') {
-    const ref = s.sweep.cutoff;
-    const visit = ref && (rd('content/cutoffs.json')[ref.course] ?? []).filter((q: any) => q.station === ref.station)[ref.visit - 1];
-    if (!visit || !/^\d{1,2}:\d{2} (AM|PM)$/.test(visit.cutoff)) throw new Error('[segments] unresolved sweep cutoff for ' + s.code);
-    props.sweep = visit.cutoff;
+    props.sweep = cutoffFor(s.sweep.cutoff, s.code);
   }
   // Sweep eligibility is the cutoff itself. Older stored times are that cutoff plus one minute;
   // if a stored time is exactly one minute after a published cutoff, use the cutoff.
   if (typeof props.sweep === 'string') props.sweep = exactCutoff(props.sweep);
+  const override = sweepReleaseOverrides[s.name];
+  if (override) {
+    props.sweep = cutoffFor(override.cutoff, s.code);
+    props.openingStation = override.openingStation;
+  }
   return { type: 'Feature', properties: { ...props, runs }, geometry: { type: 'LineString', coordinates } };
 });
 const breaks = def.breaks.map((b: any) => ({ ...b, coordinates: b.canonical ? [...point(b.canonical).coordinates] : resolve([b.course, b.index]) }));
