@@ -68,14 +68,6 @@ export function render(c: Ctx) {
   const M = LETTER.margin, pct = (q: { l: number; t: number; w: number; h: number }) => `{left:${((M + P1.mx + q.l * P1.z) / LETTER.h * 100).toFixed(3)}%;top:${((M + P1.my + q.t * P1.z) / LETTER.w * 100).toFixed(3)}%;width:${(q.w * P1.z / LETTER.h * 100).toFixed(3)}%;height:${(q.h * P1.z / LETTER.w * 100).toFixed(3)}%}`;
   const css = pg('.sec-map #pb-main', 'pmain', mainIn.w, mainIn.h, PM) + pg('.sec-map .charts', 'pacc', w2, h2, P2) + `@media print{${q2.map(([id, q]) => `#${id}${id === 'pb-hdr' ? hdrCss(q) : px(q)}`).join('')}${wm('.sec-map #pb-main', PM)}${wm('.sec-map .charts', P2)}}`
     + trimCss + `@media screen and (min-width:1100px){${p1s.map(([id, q]) => `html #${id}${pct(q)}`).join('')}}`;
-  const flowProf = { ...p1s.find(([id]) => id === 'pb-prof')![1] };
-  const flowCal = { ...p1s.find(([id]) => id === 'pb-cal')![1] };
-  const originalTop = flowProf.t;
-  flowProf.t = flowCal.t + flowCal.h - flowProf.h;
-  flowCal.t = originalTop;
-  const topOf = (q: typeof flowProf) => pct(q).match(/top:([^;}]+)/)![1];
-  const flowOrderCss = '@media screen and (min-width:1100px){html.sweepview #pb-cal{top:' + topOf(flowCal) + '}html.sweepview #pb-prof{top:' + topOf(flowProf) + '}}';
-
   // Screen: keep the original desktop positions, independent of the sheet's growing height.
   // The lower right-hand panel is in normal flow and grows with its content.
   const vertical = (n: number) => (n * LETTER.w / LETTER.h).toFixed(4) + 'cqw';
@@ -95,10 +87,10 @@ export function render(c: Ctx) {
     + D.replace(/ $/, '') + '{display:flow-root;aspect-ratio:auto;height:auto}'
     + p1s.map(([id, q]) => D + '#' + id + fixed(q)).join('')
     + 'html:not(.sweepview) body .sec-map .pg1 #pb-cal' + growing(calBox)
-    + 'html.sweepview body .sec-map .pg1 #pb-cal{top:' + vertical(geom(flowCal).top) + '}'
-    + 'html.sweepview body .sec-map .pg1 #pb-prof' + growing(flowProf)
+    + 'html.sweepview body .sec-map .pg1 #pb-prof' + fixed(p1s.find(([id]) => id === 'pb-prof')![1])
+    + 'html.sweepview body .sec-map .pg1 #pb-cal' + growing(calBox)
     + '}';
-  return `<style>${css}${flowOrderCss}${fullListCss}</style>
+  return `<style>${css}${fullListCss}</style>
 
 <div class="sheet">
   <div class="pg1">

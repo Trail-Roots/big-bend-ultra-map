@@ -448,6 +448,20 @@ table.st-timing tr.cutv{display:table-row;margin:0}table.st-timing th,table.st-t
 @media screen and (min-width:1100px){html body .sec-timeline > .doc.tlpage{width:11in!important;min-height:0!important;max-width:calc(calc(var(--host-vw, 1vw) * 100) - 48px)!important}}
 @page ptl{size:letter landscape;margin:.28in}
 @media print{html body .sec-timeline .tlpage{page:ptl;width:10.44in;height:7.94in;overflow:hidden}.tl-toggle{display:none!important}.tlbox svg.timeline{width:100%;height:auto;max-height:7.1in}}
+/* PDF Flow page: segment elevation profile above the runner flow chart. */
+@media print{
+  html body .sec-timeline .tl-flowprof{width:6.6in;margin:.04in auto .06in}
+  html body .sec-timeline .tl-flowprof svg.profile{display:block;width:100%;height:auto}
+  html body .sec-timeline .tl-flowprof svg.profile g.pbody > path.ln.prof,
+  html body .sec-timeline .tl-flowprof svg.profile g.pbody > .plegend,
+  html body .sec-timeline .tl-flowprof svg.profile g.pbody > .plgbg,
+  html body .sec-timeline .tl-flowprof svg.profile > g.flowprof > path.fseg,
+  html body .sec-timeline .tl-flowprof svg.profile > g.flowprof > g.f20k,
+  html body .sec-timeline .tl-flowprof svg.profile .fp-other{display:none}
+  html body .sec-timeline .tl-flowprof svg.profile > g.flowprof{display:inline}
+  html body .sec-timeline .tl-flowprof svg.profile g.pbody > .fseg-copy{display:inline}
+  html body .sec-timeline .tlpage .tlbox svg.timeline{width:auto;height:3.55in;max-height:3.55in;margin:0 auto}
+}
 /* print: page 1 = map only, page 2 = header + elevation (.charts), page 3 = calendar; boxes sized / zoomed by sections/10-map.ts */
 @media print{html body .sec-map .pg1{display:block;position:static;width:auto;height:auto;zoom:1;margin:0!important}html body .sec-map .pg1 .main{position:relative;overflow:visible;break-after:page}html body .sec-map .pg1 .charts{display:block;position:relative;break-before:page}}
 /* calendar: no clipped event text (blocks wrap; app.ts steps narrow blocks down: time hidden → smaller type → taller block) */
@@ -1061,14 +1075,6 @@ svg.mainmap .swbadge[data-state="closed"] .sweep-closed,svg.mainmap .swbadge[dat
 @media screen and (max-width:560px){
   html.sweepview #pb-prof .flow-segments{grid-template-columns:minmax(0,1fr)}
 }
-@media screen and (max-width:1000px){
-  html.sweepview .sheet #pb-cal{order:1}
-  html.sweepview .sheet #pb-prof{order:2}
-}
-@media screen and (min-width:1001px) and (max-width:1099px){
-  html.sweepview .sheet #pb-cal{grid-column:2;grid-row:3}
-  html.sweepview .sheet #pb-prof{grid-column:2;grid-row:4}
-}
 
 /* Calendar and Flow view toggles. */
 @media screen{
@@ -1186,8 +1192,10 @@ svg.mainmap g.fj-pin.fj-flash circle:first-child{animation:fjflash 1.2s ease-out
   html:not(.sweepview):not(.cal-fs) body .sec-map .pg1 .calbox#pb-cal .vw-cal .cv { flex: 1 0 auto; height: auto; min-height: auto; max-height: none; }
 }
 
-/* Flow profile: enlarged 20K detail and pinned segment tooltip. */
-@media screen{html.sweepview #pb-prof > svg.profile g.flowprof .f20k-inset,html.sweepview #pb-prof > svg.profile g.flowprof .fseglab,html.sweepview #pb-prof > svg.profile g.flowprof .f20klab{pointer-events:all;cursor:pointer}}
+/* Flow view below the desktop sheet: the segment profile is in normal flow so its slot keeps the profile height. */
+@media screen and (max-width:1099px){html.sweepview body .sec-map .profilebox#pb-prof > svg.profile{position:static;inset:auto}}
+/* Flow profile: pinned segment tooltip. */
+@media screen{html.sweepview #pb-prof > svg.profile g.flowprof .fseglab,html.sweepview #pb-prof > svg.profile g.flowprof .f20klab{pointer-events:all;cursor:pointer}}
 .fj-tip[data-pinned]{box-sizing:border-box;line-height:1.45;overflow-wrap:anywhere}
 .fj-tip .fp-links{display:flex;gap:16px;margin-top:3px}
 .fj-tip .fp-links a.fj-link{padding:2px 0}

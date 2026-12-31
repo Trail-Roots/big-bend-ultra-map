@@ -14,7 +14,9 @@ const srv = serveDist(0), b = await chromium.launch();
 try {
   const p = await b.newPage(); await p.goto(`http://localhost:${srv.port}/`, { waitUntil: 'networkidle' });
   await p.evaluate(() => document.fonts.ready); await p.emulateMedia({ media: 'print' });
-  await p.evaluate(() => document.documentElement.classList.add('pdfgen')); // full print layout (the live page prints only a pointer to this PDF)
+  await p.evaluate(() => document.documentElement.classList.add('pdfgen'));
+  // Flow page: the segment elevation profile prints above the (smaller) runner flow chart, on the same page
+  await p.evaluate(() => { const src = document.querySelector('#pb-prof > svg.profile'); const box = document.querySelector('.sec-timeline .tlbox'); if (!src || !box || box.parentElement!.querySelector('.tl-flowprof')) return; const copy = src.cloneNode(true) as SVGElement; copy.removeAttribute('id'); const wrap = document.createElement('div'); wrap.className = 'tl-flowprof'; wrap.appendChild(copy); box.before(wrap); }); // full print layout (the live page prints only a pointer to this PDF)
   // Operations (race-day timeline) prints last: move its section to the end of the page before rendering
   await p.evaluate(() => { const t = document.getElementById('timeline'); if (t) t.parentElement!.appendChild(t); const r = document.getElementById('regional'); if (r) r.parentElement!.appendChild(r);
   const ix = document.querySelector('.ixsec'), sp = [...document.querySelectorAll('.stpage')].at(-1); if (ix && sp) { const h = document.createElement('div'); h.className = 'sec-courses ixhome'; (window as any).__ixBack = [ix.parentElement, ix.nextSibling]; ix.before(document.createComment('ix')); sp.after(h); h.appendChild(ix); } const sw = document.getElementById('sweep'); if (sw && r) r.before(sw); }); // Volunteer Sweep Segments prints right before the regional map // Erik: intersections print right after the aid-station pages // regional map prints after Operations (last page)

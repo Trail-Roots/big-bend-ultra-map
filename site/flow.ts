@@ -252,8 +252,8 @@ export function applyFlowView(on: boolean) {
       const target = actualAt(e);
       if (target?.closest('g.pcall, .plegend')) return;
       let code: string | null = null;
-      const named = target?.closest<SVGElement>('g.flowprof .fseglab[data-seg], g.flowprof .f20k-inset[data-seg]');
-      const direct = !!named && (named.classList.contains('fseglab') || named.classList.contains('f20k-inset'));
+      const named = target?.closest<SVGElement>('g.flowprof .fseglab[data-seg]');
+      const direct = !!named && named.classList.contains('fseglab');
       if (direct) code = named!.getAttribute('data-seg');
       else {
         const hit = (FP.hoverBranches ?? []).find(br => br.pts.some(([bx, by], i, pts) => {

@@ -220,45 +220,8 @@ export function renderFlowProfile(c: any, mainSvg: string, profileSvg: string): 
   const clear = (b: Box, pad = 3) => b[0] >= 1 && b[2] <= W - 1 && b[1] >= top + 2 && b[3] <= H - 3 &&
     !obstacles.some(o => hits(b, o, pad)) && !lineHits(b);
 
-  // Small inset for a divergence too short to read at the full-course scale. Same GPX points, enlarged scales.
-  let inset = '';
-  const insetBoxes: Box[] = [];
   const hoverBranches: { pts: number[][]; code: string }[] = [];
   for (const br of branches) for (const part of br.parts) if (part.code) hoverBranches.push({ pts: br.points.slice(part.from, part.to + 1).map(q => [q.x, q.y]), code: part.code });
-  branches.forEach((br, bi) => {
-    if (X(br.end) - X(br.split) >= 120) return;
-    const iw = 310, ih = 174;
-    let spot: Box | null = null;
-    // Prefer the open area on the right, above the descending 100K; otherwise search the chart.
-    outer: for (let y = top + 5; y + ih <= H - 5; y += 6) for (let x = W - iw - 5; x >= 5; x -= 6) {
-      const b: Box = [x, y, x + iw, y + ih];
-      if (clear(b, 8)) { spot = b; break outer; }
-    }
-    if (!spot) throw new Error('[flow profile] no clear spot for 20K inset');
-    const [ix, iy] = spot as Box;
-    obstacles.push(spot); insetBoxes.push(spot);
-    const elevations = br.points.map(q => q.ft);
-    const lo = Math.floor((Math.min(...elevations) - 5) / 10) * 10, hi = Math.ceil((Math.max(...elevations) + 5) / 10) * 10;
-    const left = ix + 66, right = ix + iw - 14, upper = iy + 47, lower = iy + ih - 29;
-    const IX = (m: number) => left + (m - br.split) / (br.end - br.split) * (right - left);
-    const IY = (v: number) => lower - (v - lo) / (hi - lo || 1) * (lower - upper);
-    const code = br.parts.find(p => p.code)?.code ?? '';
-    const sj = jdata.filter(j => j.branch);
-    const fromName = sj[bi * 2]?.name ?? '', toName = sj[bi * 2 + 1]?.name ?? '';
-    let z = '<g class="f20k-inset" aria-label="Enlarged 20K divergence elevation profile"' + (code ? ' data-seg="' + code + '"' : '') + '>';
-    z += '<rect x="' + f1(ix) + '" y="' + f1(iy) + '" width="' + iw + '" height="' + ih + '" rx="4" fill="#ffffff" stroke="#b8b8b8" stroke-width="1"/>';
-    z += '<text x="' + f1(ix + 10) + '" y="' + f1(iy + 19) + '" font-size="14" font-weight="700" fill="#2a2a2a">20K detail' + (code ? ' \u00B7 ' + esc(code) : '') + ' \u00B7 ' + (br.end - br.split).toFixed(2) + ' mi</text>';
-    z += '<text x="' + f1(ix + 10) + '" y="' + f1(iy + 35) + '" font-size="11.5" fill="#555555">' + esc(fromName + ' \u2192 ' + toName) + '</text>';
-    for (let v = Math.ceil(lo / 50) * 50; v <= hi; v += 50) z += '<path d="M' + f1(left) + ',' + f1(IY(v)) + 'H' + f1(right) + '" stroke="#e0e0e0" stroke-width="1"/><text x="' + f1(left - 6) + '" y="' + f1(IY(v)) + '" text-anchor="end" dominant-baseline="central" font-size="11.5" fill="#666666">' + v.toLocaleString('en-US') + ' ft</text>';
-    const pts = br.points.map(q => [IX(q.mile), IY(q.ft)]);
-    z += '<path d="' + precise(pts) + 'L' + f1(right) + ',' + f1(lower) + 'L' + f1(left) + ',' + f1(lower) + 'Z" fill="#888888" fill-opacity="0.12"/>';
-    z += '<path d="M' + f1(left) + ',' + f1(lower) + 'H' + f1(right) + 'M' + f1(left) + ',' + f1(upper) + 'V' + f1(lower) + '" fill="none" stroke="#888888" stroke-width="1"/>';
-    z += partSvg(br, q => [IX(q.mile), IY(q.ft)], 'f20k-detail');
-    for (const q of [pts[0], pts[pts.length - 1]]) z += '<circle cx="' + f1(q[0]) + '" cy="' + f1(q[1]) + '" r="3" fill="#222" stroke="#fff" stroke-width="1"/>';
-    z += '<text x="' + f1(left) + '" y="' + f1(lower + 18) + '" text-anchor="start" font-size="11.5" fill="#666666">' + br.split.toFixed(2) + 'm</text>';
-    z += '<text x="' + f1(right) + '" y="' + f1(lower + 18) + '" text-anchor="end" font-size="11.5" fill="#666666">' + br.end.toFixed(2) + 'm</text>';
-    inset += z + '</g>';
-  });
 
   const pill = (x: number, y: number, w: number, h: number, p: any, text: string, fs: number) =>
     '<g class="fseglab" data-seg="' + esc(p.code) + '"><rect x="' + f1(x - w / 2) + '" y="' + f1(y - h / 2) + '" width="' + f1(w) + '" height="' + f1(h) + '" rx="' + f1(h / 2) + '" fill="' + p.color + '" stroke="#ffffff" stroke-width="1.3"/>' +
@@ -298,7 +261,7 @@ export function renderFlowProfile(c: any, mainSvg: string, profileSvg: string): 
         const lead: Box | null = Math.abs(y - l.y) > l.h / 2 + 9 ? [x - 0.5, Math.min(edge, l.y), x + 0.5, Math.max(edge, l.y)] : null;
         if (lead) {
           if (res.some(p => hits(lead, p.b, 2))) continue;
-          // Avoid drawing through station badges, axis text and the inset; junction and station dots are on the profile line.
+          // Avoid drawing through station badges and axis text; junction and station dots are on the profile line.
           if (obstacles.some(o => (o[2] - o[0] > 10) && hits(lead, o, 1))) continue;
         }
         found = { l, y, b, lead }; break;
@@ -338,8 +301,8 @@ export function renderFlowProfile(c: any, mainSvg: string, profileSvg: string): 
     passes: passes.map(p => [p.code, +p.a.toFixed(3), +p.b.toFixed(3)]), segs,
     b2: branchPts.length ? { pts: branchPts, split: +split100.toFixed(3) } : null,
     branches: branches.map(br => ({ split: br.split, end: br.end, points: br.points.map(q => [q.m20, q.mile, q.ft]) })),
-    hoverBranches, insets: insetBoxes, junctions: jdata, st100: keep100, hard
+    hoverBranches, junctions: jdata, st100: keep100, hard
   };
-  const svg = '<g class="flowprof" aria-label="100K elevation profile by sweep segment">' + lines + strip + inset + labelLeaders + labelMarks + junctions + '</g>';
+  const svg = '<g class="flowprof" aria-label="100K elevation profile by sweep segment">' + lines + strip + labelLeaders + labelMarks + junctions + '</g>';
   return { svg, data };
 }
