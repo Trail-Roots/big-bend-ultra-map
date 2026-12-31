@@ -1154,3 +1154,10 @@ svg.mainmap g.fj-pin.fj-flash circle:first-child{animation:fjflash 1.2s ease-out
   .embed-list-step:hover, .embed-list-step:focus-visible { color: #111; border-color: #555; }
 }
 @media print { .embed-list-step { display: none !important; } }
+
+/* Flow profile: enlarged 20K detail and pinned segment tooltip. */
+@media screen{html.sweepview #pb-prof > svg.profile g.flowprof .f20k-inset,html.sweepview #pb-prof > svg.profile g.flowprof .fseglab,html.sweepview #pb-prof > svg.profile g.flowprof .f20klab{pointer-events:all;cursor:pointer}}
+.fj-tip[data-pinned]{box-sizing:border-box;line-height:1.45;overflow-wrap:anywhere}
+.fj-tip .fp-links{display:flex;gap:16px;margin-top:3px}
+.fj-tip .fp-links a.fj-link{padding:2px 0}
+@media(pointer:coarse){.fj-tip .fp-links a.fj-link{padding:6px 4px}}

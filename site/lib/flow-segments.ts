@@ -3,6 +3,14 @@ import path from 'node:path';
 import { esc } from './util';
 import { readCanonicalPoints, googleMapsUrl } from '../../scripts/lib/canonical-points';
 
+/** Canonical start/end of a sweep segment, shared by the segment list and the pinned profile tooltip. */
+export function segmentEndpoint(f: any, side: 'from' | 'to', canonical: ReturnType<typeof readCanonicalPoints>): number[] {
+  const p = f.properties, ref = side === 'from' ? p.fromPoint : p.toPoint;
+  const point = ref ? canonical[ref] : null;
+  if (ref && !point) throw new Error('Missing canonical endpoint ' + ref);
+  return point ? point.coordinates : side === 'from' ? f.geometry.coordinates[0] : f.geometry.coordinates.at(-1);
+}
+
 /** Segment list shown in place of the elevation chart in Flow view. */
 export function renderFlowSegments(): string {
   const root = path.join(import.meta.dir, '../..');
@@ -11,10 +19,7 @@ export function renderFlowSegments(): string {
   const tier = (f: any) => parseInt(f.properties.code);
   const segs = [...data.features].sort((a: any, b: any) => tier(b) - tier(a) || a.properties.code.localeCompare(b.properties.code));
   const pin = (f: any, side: 'from' | 'to') => {
-    const p = f.properties, ref = side === 'from' ? p.fromPoint : p.toPoint;
-    const point = ref ? canonical[ref] : null;
-    if (ref && !point) throw new Error('Missing canonical endpoint ' + ref);
-    const co = point ? point.coordinates : side === 'from' ? f.geometry.coordinates[0] : f.geometry.coordinates.at(-1);
+    const p = f.properties, co = segmentEndpoint(f, side, canonical);
     const name = side === 'from' ? 'Start: ' + p.from : 'End: ' + p.to;
     return '<a class="endpoint-pin" data-endpoint="' + esc(p.code + ':' + side) + '" href="' + esc(googleMapsUrl(co)) + '" target="_blank" rel="noopener" data-tip="' + esc(name) + '" aria-label="' + esc(name) + ' (Google Maps)"><svg viewBox="0 0 16 16" width="10" height="10" aria-hidden="true" focusable="false"><path d="M8 15s5-5.1 5-9A5 5 0 0 0 3 6c0 3.9 5 9 5 9Z" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round"/><circle cx="8" cy="6" r="1.5" fill="currentColor"/></svg></a>';
   };

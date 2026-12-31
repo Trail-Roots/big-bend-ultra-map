@@ -90,7 +90,7 @@ if (hdEl && prof) {
   // Flow view shows only the 100K profile (coloured by sweep segment): its hover marks only the 100K.
   const flowProf = () => document.documentElement.classList.contains('sweepview') && matchMedia('screen').matches;
   const profRaceOn = (k: string) => flowProf() ? k === '100K' : raceOn(k);
-  const FP = JSON.parse(document.getElementById('flowprofdata')?.textContent || 'null') as null | { passes: [string, number, number][]; segs: Record<string, { name: string; miles: number; sweep: string; color: string }>; b2: null | { pts: number[][]; split: number }; junctions: any[] };
+  const FP = JSON.parse(document.getElementById('flowprofdata')?.textContent || 'null') as null | { passes: [string, number, number][]; segs: Record<string, { name: string; miles: number; sweep: string; color: string }>; b2: null | { pts: number[][]; split: number }; hoverBranches?: { pts: number[][]; code: string }[]; junctions: any[] };
   const all = () => [...Object.values(mains), ...Object.values(minis)];
   const glide = makeGlide(HD.courses, mains, minis, zoomOf); void all;
   const hide = () => { pg.style.display = 'none'; glide.clear(); };
@@ -101,14 +101,19 @@ if (hdEl && prof) {
     const pc0 = (ev.target as Element).closest?.('g.pcall') as SVGGElement | null;
     if (pc0) { const st = pc0.dataset.st!, mi = +pc0.dataset.mi!; const rows: Row[] = Object.entries(HD.courses).filter(([k]) => profRaceOn(k)).flatMap(([k, c]: [string, any]) => (c.cut as [number, number, string][]).filter(([m, , s2]) => s2 === st && Math.abs(m - mi) < 1.5).map(([m, mm]) => ({ b: `${k} cutoff ${fmt(HD.time.courses[k].start + mm)}`, l: `mi ${m.toFixed(1)} · ${pace(mm / m)}/mi`, c: c.color })));
       if (rows.length) { show(x0 + (p.x / W) * (x1 - x0), p.y, rows); return; } }
-    show(x0 + (p.x / W) * (x1 - x0), p.y); // x decides the mile; every visible race marks its position
+    flowHoverSeg = null;
+    if (flowProf() && ev.target instanceof Element) flowHoverSeg = ev.target.closest('g.flowprof .f20k-inset')?.getAttribute('data-seg') ?? null;
+    show(flowHoverSeg && FP?.b2 ? FP.b2.split : x0 + (p.x / W) * (x1 - x0), p.y); // x decides the mile; every visible race marks its position
   };
   // average pace from the start needed to make the next cutoff at or beyond this mile
   const pace = (mpm: number) => { const s = Math.round(mpm * 60); return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`; };
   const cutPace = (c: any, mile: number) => { const n = (c.cut as [number, number][]).find(([m]) => m >= mile - 1e-6 && m > 0); return n ? ` · cutoff pace ${pace(n[1] / n[0])}/mi` : ''; };
   // distance to the next aid station (or finish) along that course
   const nextStop = (c: any, mile: number) => { const n = (c.stops as [number, string][]).find(([m]) => m > mile + 0.05); return n ? `${(n[0] - mile).toFixed(1)} mi to ${n[1]}` : 'at the finish'; }; void cutPace;
+  let flowPinned = false, flowHoverSeg: string | null = null;
+  prof.addEventListener('flowpin', e => { flowPinned = !!(e as CustomEvent).detail; if (flowPinned) hide(); });
   const show = (mile: number, py?: number, extra: Row[] = []) => {
+    if (flowPinned && flowProf()) return hide();
     if (mile < 0) return hide();
     // every course that reaches this mile gets a marker; shorter courses show nothing
     const hits = Object.entries(HD.courses).filter(([k, c]) => mile <= c.dist && profRaceOn(k)).map(([k, c]) => ({ k, c, v: routeAt(c.s, mile) }));
@@ -129,7 +134,8 @@ if (hdEl && prof) {
     const rows: (Row & { bib?: string })[] = [...hits.map(({ c, v }) => ({ bib: (c as any).bib, b: `${v[0].toFixed(1)} mi`, l: nextStop(c, v[0]) })), ...extra];
     if (flowProf() && FP && !extra.length) {
       let code: string | null = null;
-      if (FP.b2 && py != null && FP.b2.pts.some(([bx, by], i, pts) => { if (!i) return false; const [ax, ay] = pts[i - 1]; const dx = bx - ax, dy = by - ay, l = dx * dx + dy * dy; let t = l ? ((px - ax) * dx + (py - ay) * dy) / l : 0; t = Math.max(0, Math.min(1, t)); return Math.hypot(px - ax - t * dx, py - ay - t * dy) < 7; })) code = '2B';
+      if (flowHoverSeg) code = flowHoverSeg;
+      else if (FP.hoverBranches && py != null && FP.hoverBranches.some(br => br.pts.some(([bx, by], i, pts) => { if (!i) return false; const [ax, ay] = pts[i - 1]; const dx = bx - ax, dy = by - ay, l = dx * dx + dy * dy; let t = l ? ((px - ax) * dx + (py - ay) * dy) / l : 0; t = Math.max(0, Math.min(1, t)); if (Math.hypot(px - ax - t * dx, py - ay - t * dy) < 7) { code = br.code; return true; } return false; }))) { /* 20K divergence */ }
       else { const ps = FP.passes.find((q, i) => mile >= q[1] && (mile < q[2] || i === FP.passes.length - 1)); code = ps ? ps[0] : null; }
       const sg = code ? FP.segs[code] : null;
       if (code && sg) rows.push({ b: code + ' ' + sg.name, l: sg.miles.toFixed(2) + ' mi · sweep ' + sg.sweep, c: sg.color });

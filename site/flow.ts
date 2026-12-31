@@ -200,7 +200,7 @@ export function applyFlowView(on: boolean) {
 // Flow elevation profile: click or tap a segment-transition point to locate it on the main map and offer its Google Maps link.
 {
   const prof = document.querySelector<SVGSVGElement>('svg.profile');
-  const FP = JSON.parse(document.getElementById('flowprofdata')?.textContent || 'null') as null | { junctions: { name: string; mile: number; url: string; before: string; after: string; mapMile?: number }[] };
+  const FP = JSON.parse(document.getElementById('flowprofdata')?.textContent || 'null') as null | { junctions: { name: string; mile: number; url: string; before: string; after: string; mapMile?: number }[]; passes: [string, number, number][]; segs: Record<string, { name: string; miles: number; sweep: string; color: string; start: { url: string; name: string }; end: { url: string; name: string } }>; hoverBranches: { pts: number[][]; code: string }[]; b2: { split: number } | null };
   const main = document.querySelector<SVGSVGElement>('svg.mainmap');
   if (prof && FP && main) {
     const NS = 'http://www.w3.org/2000/svg';
@@ -211,7 +211,7 @@ export function applyFlowView(on: boolean) {
     document.body.appendChild(tip);
     let pin: SVGGElement | null = null;
     const flow = () => document.documentElement.classList.contains('sweepview') && matchMedia('screen').matches;
-    const hide = () => { tip.hidden = true; if (pin) pin.style.display = 'none'; };
+    const hide = () => { tip.hidden = true; if (pin) pin.style.display = 'none'; if (tip.dataset.pinned) { delete tip.dataset.pinned; prof!.dispatchEvent(new CustomEvent('flowpin', { detail: false })); } };
     const locate = (mile: number) => {
       const hd = JSON.parse(document.getElementById('hoverdata')?.textContent || '{}');
       const s: number[][] = hd.courses?.['100K']?.s ?? [];
@@ -233,8 +233,89 @@ export function applyFlowView(on: boolean) {
       pin.style.display = '';
       pin.classList.remove('fj-flash'); void (pin as unknown as HTMLElement).getBoundingClientRect(); pin.classList.add('fj-flash');
     };
+    const PIN = '<svg viewBox="0 0 16 16" width="11" height="11" aria-hidden="true"><path d="M8 15s5-5.1 5-9A5 5 0 0 0 3 6c0 3.9 5 9 5 9Z" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round"/><circle cx="8" cy="6" r="1.5" fill="currentColor"/></svg>';
+    let anchor: { x: number; y: number } | null = null;
+    const positionSegment = () => {
+      if (!anchor || tip.hidden) return;
+      const ctm = prof.getScreenCTM(); if (!ctm) return;
+      const p = new DOMPoint(anchor.x, anchor.y).matrixTransform(ctm);
+      const w = tip.offsetWidth, h = tip.offsetHeight;
+      tip.style.left = Math.min(Math.max(6, p.x - w / 2), innerWidth - w - 6) + 'px';
+      tip.style.top = Math.min(innerHeight - h - 6, p.y - h - 12 >= 6 ? p.y - h - 12 : Math.max(6, p.y + 12)) + 'px';
+    };
+    const pinSegment = (e: PointerEvent) => {
+      const ctm = prof.getScreenCTM(); if (!ctm) return;
+      const p = new DOMPoint(e.clientX, e.clientY).matrixTransform(ctm.inverse());
+      const hd = JSON.parse(document.getElementById('hoverdata')?.textContent || '{}');
+      const pr = hd.profile; if (!pr) return;
+      const mile = pr.x[0] + p.x / pr.W * (pr.x[1] - pr.x[0]);
+      const target = actualAt(e);
+      if (target?.closest('g.pcall, .plegend')) return;
+      let code: string | null = null;
+      const named = target?.closest<SVGElement>('g.flowprof .fseglab[data-seg], g.flowprof .f20k-inset[data-seg]');
+      const direct = !!named && (named.classList.contains('fseglab') || named.classList.contains('f20k-inset'));
+      if (direct) code = named!.getAttribute('data-seg');
+      else {
+        const hit = (FP.hoverBranches ?? []).find(br => br.pts.some(([bx, by], i, pts) => {
+          if (!i) return false;
+          const [ax, ay] = pts[i - 1], dx = bx - ax, dy = by - ay, l = dx * dx + dy * dy;
+          const t = l ? Math.max(0, Math.min(1, ((p.x - ax) * dx + (p.y - ay) * dy) / l)) : 0;
+          return Math.hypot(p.x - ax - t * dx, p.y - ay - t * dy) < 7;
+        }));
+        if (hit) code = hit.code;
+        else if (target?.closest('.f20klab')) code = '2B';
+        else if (mile >= 0) {
+          const ps = FP.passes.find((q, i) => mile >= q[1] && (mile < q[2] || i === FP.passes.length - 1));
+          if (ps && mile <= FP.passes[FP.passes.length - 1][2] + 0.01) code = ps[0];
+        }
+      }
+      if (!code || !FP.segs[code]) return;
+      const sg = FP.segs[code];
+      let shownMile = mile;
+      if (direct || (code === '2B' && target?.closest('.f20klab'))) {
+        if (code === '2B') shownMile = FP.b2?.split ?? mile;
+        else {
+          const candidates = FP.passes.filter(q => q[0] === code);
+          const ps = candidates.reduce((a, b) => Math.abs((b[1] + b[2]) / 2 - mile) < Math.abs((a[1] + a[2]) / 2 - mile) ? b : a);
+          shownMile = (ps[1] + ps[2]) / 2;
+        }
+      }
+      const course = hd.courses['100K'];
+      let v: number[] | undefined;
+      for (const q of (course?.s ?? []) as number[][]) if (!v || Math.abs(q[0] - shownMile) < Math.abs(v[0] - shownMile)) v = q;
+      tip.innerHTML = '';
+      const position = document.createElement('div');
+      const value = document.createElement('b');
+      value.textContent = (v ? v[0] : shownMile).toFixed(1) + ' mi';
+      const next = (course?.stops as [number, string][] | undefined)?.find(([m]) => m > (v ? v[0] : shownMile) + 0.05);
+      position.append(value, document.createTextNode(' ' + (next && v ? (next[0] - v[0]).toFixed(1) + ' mi to ' + next[1] : 'at the finish')));
+      const title = document.createElement('div');
+      title.className = 'fp-segment';
+      const name = document.createElement('b'); name.textContent = code + ' ' + sg.name;
+      name.style.color = sg.color;
+      // Light segment colours (e.g. yellow) need darker text to remain readable on white.
+      const rgb = [1, 3, 5].map(i => parseInt(sg.color.slice(i, i + 2), 16) / 255);
+      if (rgb[0] * .299 + rgb[1] * .587 + rgb[2] * .114 > .58) name.style.color = '#222';
+      title.append(name, document.createTextNode(' ' + sg.miles.toFixed(2) + ' mi · sweep ' + sg.sweep));
+      const links = document.createElement('div'); links.className = 'fp-links';
+      (['start', 'end'] as const).forEach(side => {
+        const a = document.createElement('a');
+        a.href = sg[side].url; a.target = '_blank'; a.rel = 'noopener';
+        a.className = 'fj-link'; a.dataset.endpoint = code + ':' + (side === 'start' ? 'from' : 'to');
+        a.setAttribute('aria-label', (side === 'start' ? 'Start: ' : 'End: ') + sg[side].name + ' (Google Maps)');
+        a.innerHTML = PIN + ' ' + (side === 'start' ? 'Start' : 'End');
+        links.append(a);
+      });
+      tip.append(position, title, links);
+      tip.dataset.pinned = code;
+      tip.hidden = false;
+      anchor = { x: p.x, y: p.y };
+      positionSegment();
+      prof.dispatchEvent(new CustomEvent('flowpin', { detail: true }));
+    };
     const open = (g: SVGGElement) => {
       const j = FP.junctions[+g.dataset.j!];
+      anchor = null; if (tip.dataset.pinned) { delete tip.dataset.pinned; prof!.dispatchEvent(new CustomEvent('flowpin', { detail: false })); }
       if (!j) return;
       const codes = [j.before, j.after].filter(Boolean).join(' → ');
       tip.innerHTML = '';
@@ -254,18 +335,52 @@ export function applyFlowView(on: boolean) {
     };
     let press: { x: number; y: number; g: SVGGElement | null } | null = null;
     const fjOf = (t: EventTarget | null) => t instanceof Element ? t.closest<SVGGElement>('svg.profile g.fj') : null;
-    prof.addEventListener('pointerdown', e => { press = { x: e.clientX, y: e.clientY, g: fjOf(e.target) }; if (press.g && flow()) e.stopPropagation(); }, true);
+    // Mobile browsers may retarget a tap on a label to a nearby junction's hit area.
+    // Prefer the visible label actually underneath the touch point.
+    const labelAt = (e: PointerEvent): Element | null => {
+      if (e.pointerType === 'mouse' || !fjOf(e.target)) return null;
+      for (const l of prof!.querySelectorAll('g.flowprof .fseglab, g.flowprof .f20klab')) {
+        const r = l.getBoundingClientRect();
+        if (e.clientX >= r.left && e.clientX <= r.right && e.clientY >= r.top && e.clientY <= r.bottom) return l;
+      }
+      return null;
+    };
+    const actualAt = (e: PointerEvent): Element | null => {
+      if (e.pointerType === 'mouse' || !flow()) return e.target instanceof Element ? e.target : null;
+      const hits = document.elementsFromPoint(e.clientX, e.clientY);
+      return hits.find(el => prof!.contains(el)) ?? null;
+    };
+    const eventJunction = (e: PointerEvent) => fjOf(actualAt(e));
+    prof.addEventListener('pointerdown', e => { press = { x: e.clientX, y: e.clientY, g: eventJunction(e) }; if (press.g && flow()) e.stopPropagation(); }, true);
     prof.addEventListener('pointerup', e => {
-      const g = fjOf(e.target);
+      const g = eventJunction(e);
       if (!press || !flow()) return;
       const moved = Math.hypot(e.clientX - press.x, e.clientY - press.y) > 6;
       if (g && press.g === g && !moved) { e.stopPropagation(); open(g); }
-      else if (!g && !tip.hidden && !moved) hide();
+      else if (!g && !moved) { hide(); if (e.button === 0 || e.pointerType !== 'mouse') pinSegment(e); }
       press = null;
+    }, true);
+    // Prevent a mobile tap on the chart from activating a nearby station or junction
+    // to which the browser retargeted the touch.
+    let correctedTouch: { at: number } | null = null;
+    prof.addEventListener('pointerup', e => {
+      if (e.pointerType === 'mouse' || !flow()) { correctedTouch = null; return; }
+      const original = e.target instanceof Element ? e.target : null;
+      const actual = actualAt(e);
+      const link = original?.closest('a[href]');
+      correctedTouch = link && !link.contains(actual) ? { at: Date.now() } : null;
+      if (!link && fjOf(original) && fjOf(actual) !== fjOf(original)) correctedTouch = { at: Date.now() };
+    }, true);
+    prof.addEventListener('click', e => {
+      if (correctedTouch && Date.now() - correctedTouch.at < 1000 && flow()) { e.preventDefault(); e.stopPropagation(); }
+      correctedTouch = null;
     }, true);
     prof.addEventListener('keydown', e => { const g = fjOf(e.target); if (g && flow() && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); open(g); } });
     document.addEventListener('pointerdown', e => { if (!tip.hidden && !(e.target instanceof Node && (tip.contains(e.target) || fjOf(e.target)))) hide(); }, true);
-    addEventListener('scroll', () => { if (!tip.hidden) hide(); }, true);
+    addEventListener('scroll', () => { if (tip.hidden) return; if (tip.dataset.pinned) positionSegment(); else hide(); }, true);
+    document.addEventListener('keydown', e => { if ((e.key === 'Escape' || e.key === 'Esc') && !tip.hidden) hide(); });
+    prof.addEventListener('pointercancel', () => { press = null; }, true);
+    addEventListener('resize', () => { if (!tip.hidden && tip.dataset.pinned) positionSegment(); });
     new MutationObserver(() => { if (!flow()) hide(); }).observe(document.documentElement, { attributes: true, attributeFilter: ['class'] });
   }
 }

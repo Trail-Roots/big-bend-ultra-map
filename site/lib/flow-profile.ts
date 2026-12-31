@@ -1,6 +1,9 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { esc, f1, lineD } from './util';
+import { hav } from '../../scripts/lib/geo';
+import { segmentEndpoint } from './flow-segments';
+import { readCanonicalPoints, googleMapsUrl } from '../../scripts/lib/canonical-points';
 
 type Pass = { code: string; a: number; b: number };
 type Box = [number, number, number, number];
@@ -43,7 +46,7 @@ function nearestPasses(fc: any, course: any): Pass[] {
 }
 
 /** Flow view: the elevation profile showing only the 100K, coloured and labelled by sweep segment,
- *  plus an offset strip for the 20K's own segment (2B). Same frame, axes and scale as the normal chart. */
+ *  plus the divergent portion for the 20K's own segment (2B). Same frame, axes and scale as the normal chart. */
 export function renderFlowProfile(c: any, mainSvg: string, profileSvg: string): { svg: string; data: any } {
   const L = c.layout, W = L.elev[2] * 36 * 72, H = L.elev[3] * 24 * 72, pr = c.profiles['100K'];
   const [x0, x1] = L.elev_xlim, [y0, y1] = L.elev_ylim;
@@ -60,103 +63,82 @@ export function renderFlowProfile(c: any, mainSvg: string, profileSvg: string): 
   const ftAt = (m: number) => { if (m <= mi[0]) return ft[0]; if (m >= mi[mi.length - 1]) return ft[ft.length - 1]; let lo = 0, hi = mi.length - 1; while (hi - lo > 1) { const k = (lo + hi) >> 1; if (mi[k] <= m) lo = k; else hi = k; } return ft[lo] + (ft[hi] - ft[lo]) * (m - mi[lo]) / ((mi[hi] - mi[lo]) || 1); };
   const slice = (a: number, b: number) => { const P: number[][] = [[X(a), Y(ftAt(a))]]; for (let i = 0; i < mi.length; i++) if (mi[i] > a && mi[i] < b) P.push([X(mi[i]), Y(ft[i])]); P.push([X(b), Y(ftAt(b))]); return P; };
 
-  // Obstacles for the segment labels: station badges, leaders, station dots, rincon circles, y-axis labels (from the rendered chart).
-  const obstacles: Box[] = [];
-  for (const m of profileSvg.matchAll(/<g class="marker"[^>]*transform="translate\(([-\d.]+) ([-\d.]+)\)"/g)) { const x = +m[1], y = +m[2]; obstacles.push([x - 12, y - 12, x + 12, y + 12]); }
-  for (const m of profileSvg.matchAll(/<path class="leader" d="M([-\d.]+),([-\d.]+)V([-\d.]+)"/g)) { const x = +m[1], ya = +m[2], yb = +m[3]; obstacles.push([x - 2, Math.min(ya, yb), x + 2, Math.max(ya, yb)]); }
-  for (const m of profileSvg.matchAll(/<circle cx="([-\d.]+)" cy="([-\d.]+)" r="(3|6\.3)"/g)) { const x = +m[1], y = +m[2], r = +m[3] + 1; obstacles.push([x - r, y - r, x + r, y + r]); }
-  for (const m of profileSvg.matchAll(/<text class="yax" x="0" y="([-\d.]+)"/g)) obstacles.push([0, +m[1] - 18, 92, +m[1] + 5]);
-  // the profile lines themselves (all races share the frame; keep labels off the drawn lines)
-  const linePts: number[][] = [];
-  for (const k of c.courses.order as string[]) { const p = c.profiles[k]; p.mi.forEach((m: number, i: number) => linePts.push([X(m), Y(p.ft[i])])); }
-
-  const BW = 27, BH = 16;
-  const hits = (b: Box, o: Box, pad = 0) => b[0] - pad < o[2] && b[2] + pad > o[0] && b[1] - pad < o[3] && b[3] + pad > o[1];
-  const placed: Box[] = [];
-  let labels = '';
-  const labelBoxes: Record<string, Box[]> = {};
-  const tryPlace = (cx: number, cyLine: number, w: number, h: number) => {
-    const cands: [number, number][] = [];
-    for (const gap of [7, 20, 33, 46, 59]) { cands.push([cx, cyLine - gap - h / 2]); cands.push([cx, cyLine + gap + h / 2]); }
-    for (const [x, y] of cands) {
-      const b: Box = [x - w / 2, y - h / 2, x + w / 2, y + h / 2];
-      if (b[1] < 2 || b[3] > H - 3 || b[0] < 1 || b[2] > W - 1) continue;
-      if (obstacles.some(o => hits(b, o, 2)) || placed.some(o => hits(b, o, 3))) continue;
-      if (linePts.some(([px, py]) => px > b[0] - 2 && px < b[2] + 2 && py > b[1] - 3 && py < b[3] + 3)) continue;
-      return { x, y, b };
-    }
-    return null;
-  };
-  const pill = (x: number, y: number, w: number, h: number, p: any, text: string, fs: number) =>
-    '<g class="fseglab" data-seg="' + esc(p.code) + '"><rect x="' + f1(x - w / 2) + '" y="' + f1(y - h / 2) + '" width="' + f1(w) + '" height="' + f1(h) + '" rx="' + f1(h / 2) + '" fill="' + p.color + '" stroke="#ffffff" stroke-width="1.3"/>' +
-    '<text x="' + f1(x) + '" y="' + f1(y + 0.5) + '" text-anchor="middle" dominant-baseline="central" font-size="' + fs + '" font-weight="700" fill="' + (p.labelInk || '#ffffff') + '">' + esc(text) + '</text></g>';
-
-  let lines = '';
-  const hard: string[] = [];
-  for (const ps of passes) {
-    const p = props.get(ps.code);
-    if (!p) throw new Error('[flow profile] unknown segment ' + ps.code);
-    lines += '<path class="fseg" data-seg="' + esc(ps.code) + '" data-a="' + ps.a.toFixed(3) + '" data-b="' + ps.b.toFixed(3) + '" d="' + lineD(slice(ps.a, ps.b)) + '" fill="none" stroke="' + p.color + '" stroke-width="4" stroke-linecap="butt" stroke-linejoin="round"/>';
-  }
-  // Labels: longest passes first so short ones take whatever space is left.
-  const order = passes.map((ps, i) => i).sort((i, j) => (passes[j].b - passes[j].a) - (passes[i].b - passes[i].a));
-  const labelOut: string[] = new Array(passes.length).fill('');
-  for (const i of order) {
-    const ps = passes[i], p = props.get(ps.code), mid = (ps.a + ps.b) / 2;
-    const spot = tryPlace(X(mid), Y(ftAt(mid)), BW, BH);
-    if (!spot) { hard.push(ps.code + ' (' + ps.a.toFixed(2) + '-' + ps.b.toFixed(2) + ')'); continue; }
-    placed.push(spot.b);
-    (labelBoxes[ps.code] ??= []).push(spot.b);
-    const ly = spot.y < Y(ftAt(mid)) ? spot.b[3] : spot.b[1];
-    const lead = Math.abs(spot.y - Y(ftAt(mid))) > BH / 2 + 9 ? '<line class="fseglead" x1="' + f1(spot.x) + '" y1="' + f1(ly) + '" x2="' + f1(X(mid)) + '" y2="' + f1(Y(ftAt(mid))) + '" stroke="#666666" stroke-width="0.9"/>' : '';
-    labelOut[i] = lead + pill(spot.x, spot.y, BW, BH, p, ps.code, 11);
-  }
-  labels = labelOut.join('');
-
-  // 20K divergence: the 20K leaves the 100K at Dome Trail Jct (2B) and rejoins at Waterhole Trail Jct.
-  // Those two points are ~9.4 mi apart on the 100K axis, so the branch starts on the 100K line at Dome Trail Jct
-  // and runs to the right on the 20K's own distance from there, at the 20K's real elevation, ending at Waterhole Trail Jct.
   const courseAt = (course: any, m: number) => { const co: number[][] = course.geometry.coordinates, mm: number[] = course.properties.mi; let i = mm.findIndex(x => x >= m); if (i <= 0) return co[0]; const t = (m - mm[i - 1]) / ((mm[i] - mm[i - 1]) || 1); return [co[i - 1][0] + t * (co[i][0] - co[i - 1][0]), co[i - 1][1] + t * (co[i][1] - co[i - 1][1])]; };
   const distM = (p: number[], q: number[]) => Math.hypot((p[0] - q[0]) * KX, p[1] - q[1]) * 111320;
-  const nearestMile = (course: any, p: number[]) => { const co: number[][] = course.geometry.coordinates, mm: number[] = course.properties.mi; let best = Infinity, bm = 0; for (let i = 1; i < co.length; i++) { const a = co[i - 1], b = co[i]; const dx = (b[0] - a[0]) * KX, dy = b[1] - a[1], l = dx * dx + dy * dy; let t = l ? (((p[0] - a[0]) * KX * dx + (p[1] - a[1]) * dy) / l) : 0; t = Math.max(0, Math.min(1, t)); const d = Math.hypot((p[0] - a[0]) * KX - t * dx, p[1] - a[1] - t * dy); if (d < best) { best = d; bm = mm[i - 1] + t * (mm[i] - mm[i - 1]); } } return bm; };
-  const brk = (name: string) => { const b = (fc.properties.breaks as any[]).find(q => q.name === name); if (!b) throw new Error('[flow profile] missing break ' + name); return b; };
-  const c100 = c.courseGeo['100K'].features[0], c20 = c.courseGeo['20K'].features[0];
-  const p20 = c.profiles['20K'];
-  const ft20 = (m: number) => { const mm: number[] = p20.mi, ff: number[] = p20.ft; if (m <= mm[0]) return ff[0]; if (m >= mm[mm.length - 1]) return ff[ff.length - 1]; let lo = 0, hi = mm.length - 1; while (hi - lo > 1) { const k = (lo + hi) >> 1; if (mm[k] <= m) lo = k; else hi = k; } return ff[lo] + (ff[hi] - ff[lo]) * (m - mm[lo]) / ((mm[hi] - mm[lo]) || 1); };
-  const dome = brk('Dome Trail Jct'), wht = brk('Waterhole Trail Jct');
-  const split100 = nearestMile(c100, dome.coordinates), split20 = nearestMile(c20, dome.coordinates), rejoin20 = nearestMile(c20, wht.coordinates);
-  const p2b = props.get('2B');
-  const bx = (m20: number) => X(split100 + (m20 - split20));
-  let strip = '';
-  const branchPts: number[][] = [];
-  if (p2b && rejoin20 > split20) {
-    const P: number[][] = [[bx(split20), Y(ftAt(split100))]];
-    for (let i = 0; i < p20.mi.length; i++) if (p20.mi[i] > split20 && p20.mi[i] < rejoin20) P.push([bx(p20.mi[i]), Y(p20.ft[i])]);
-    P.push([bx(rejoin20), Y(ft20(rejoin20))]);
-    for (const q of P) branchPts.push([+q[0].toFixed(1), +q[1].toFixed(1)]);
-    strip += '<g class="f20k" aria-label="20K divergence: West Main Link (2B)"><path class="fseg f20kbranch" data-seg="2B" d="' + lineD(P) + '" fill="none" stroke="' + p2b.color + '" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>';
-    const mid = P[Math.floor(P.length / 2)];
-    // labels: 2B beside the branch, a small 20K tag at its end
-    // 2B label just left of the branch (fallback: right), with a short leader.
-    let lx = mid[0] - BW / 2 - 9, ly = mid[1] + 2;
-    const free = (x: number, y: number) => { const bb: Box = [x - BW / 2, y - BH / 2, x + BW / 2, y + BH / 2]; return !obstacles.some(o => hits(bb, o, 1)) && !placed.some(o => hits(bb, o, 2)) && !linePts.some(([px, py]) => px > bb[0] - 2 && px < bb[2] + 2 && py > bb[1] - 3 && py < bb[3] + 3); };
-    for (const [dx, dy] of [[-BW / 2 - 9, 2], [BW / 2 + 16, 2], [-BW / 2 - 9, -12], [-BW / 2 - 9, 16], [0, 30]] as [number, number][]) { if (free(mid[0] + dx, mid[1] + dy)) { lx = mid[0] + dx; ly = mid[1] + dy; break; } }
-    if (Math.hypot(lx - mid[0], ly - mid[1]) > BW / 2 + 4) { const ux = (mid[0] - lx), uy = (mid[1] - ly), L = Math.hypot(ux, uy) || 1; const ex = Math.min(Math.abs(ux) > 1e-6 ? (BW / 2) / Math.abs(ux / L) : Infinity, Math.abs(uy) > 1e-6 ? (BH / 2) / Math.abs(uy / L) : Infinity); strip += '<line class="fseglead" x1="' + f1(lx + ux / L * ex) + '" y1="' + f1(ly + uy / L * ex) + '" x2="' + f1(mid[0]) + '" y2="' + f1(mid[1]) + '" stroke="#666666" stroke-width="0.9"/>'; }
-    strip += pill(lx, ly, BW, BH, p2b, '2B', 11);
-    placed.push([lx - BW / 2, ly - BH / 2, lx + BW / 2, ly + BH / 2]);
-    const end = P[P.length - 1];
-    strip += '<text class="f20klab" x="' + f1(end[0] + 5) + '" y="' + f1(end[1] + 1) + '" dominant-baseline="central" font-size="11" font-weight="700" fill="#5b6b78">20K</text></g>';
-  }
-
-  // Segment transition junctions on the profile: one small clickable point per boundary (including stations and start/finish).
+  const project = (co: number[][], mm: number[], p: number[]) => { let best = Infinity, bm = 0; for (let i = 1; i < co.length; i++) { const a = co[i - 1], b = co[i]; const dx = (b[0] - a[0]) * KX, dy = b[1] - a[1], l = dx * dx + dy * dy; let t = l ? (((p[0] - a[0]) * KX * dx + (p[1] - a[1]) * dy) / l) : 0; t = Math.max(0, Math.min(1, t)); const d = Math.hypot((p[0] - a[0]) * KX - t * dx, p[1] - a[1] - t * dy) * 111320; if (d < best) { best = d; bm = mm[i - 1] + t * (mm[i] - mm[i - 1]); } } return { d: best, m: bm }; };
+  const nearestMile = (course: any, p: number[]) => project(course.geometry.coordinates, course.properties.mi, p).m;
+  const c100 = c.courseGeo['100K'].features[0];
   const canon = JSON.parse(fs.readFileSync(path.join(root, 'content', 'canonical-points.json'), 'utf8'));
   const gmaps = (co: number[]) => 'https://www.google.com/maps/search/?api=1&query=' + co[1].toFixed(6) + ',' + co[0].toFixed(6);
   const breaks: any[] = fc.properties.breaks;
   const nearestBreak = (p: number[]) => { let best: any = null, bd = Infinity; for (const b of breaks) { const d = distM(p, b.coordinates); if (d < bd) { bd = d; best = b; } } return bd < 80 ? best : null; };
+
+  // 20K divergence, read directly from the GPX tracks. Include the shared point on either side so the
+  // whole departure and return are drawn. Plot on the shared axis from the split, using the 20K's own distance.
+  type GP = { x: number; y: number; ft: number; m: number };
+  const loadGpx = (k: string): GP[] => {
+    const out: GP[] = [], t = fs.readFileSync(path.join(root, 'sources', 'gpx', k + '.gpx'), 'utf8');
+    for (const m of t.matchAll(/<trkpt([^>]*)>([\s\S]*?)<\/trkpt>/g)) {
+      const y = Number(m[1].match(/lat="([-\d.]+)"/)![1]), x = Number(m[1].match(/lon="([-\d.]+)"/)![1]);
+      const e = m[2].match(/^\s*<ele>([-\d.]+)<\/ele>/);
+      if (!e) throw new Error('[flow profile] missing elevation in ' + k + ' GPX');
+      const prev = out[out.length - 1];
+      out.push({ x, y, ft: Number(e[1]) * 3.281, m: prev ? prev.m + hav([prev.y, prev.x], [y, x]) / 1609.34 : 0 });
+    }
+    return out;
+  };
+  const g100 = loadGpx('100K'), g20 = loadGpx('20K');
+  const a100 = g100.map(p => [p.x, p.y]), m100 = g100.map(p => p.m);
+  const runs20: [number, number][] = [];
+  for (let i = 0; i < g20.length; i++) {
+    if (project(a100, m100, [g20[i].x, g20[i].y]).d <= 15) continue;
+    let j = i, max = 0;
+    while (j < g20.length) { const d = project(a100, m100, [g20[j].x, g20[j].y]).d; if (d <= 15) break; max = Math.max(max, d); j++; }
+    // ignore negligible offsets at the shared start/finish; keep meaningful departures
+    if (max > 40 || g20[j - 1].m - g20[i].m > 0.1) {
+      let a = Math.max(0, i - 1), b = Math.min(g20.length - 1, j);
+      while (a > 0 && project(a100, m100, [g20[a].x, g20[a].y]).d > 5) a--;
+      while (b < g20.length - 1 && project(a100, m100, [g20[b].x, g20[b].y]).d > 5) b++;
+      const last = runs20[runs20.length - 1];
+      if (last && last[1] >= a) last[1] = b; else runs20.push([a, b]);
+    }
+    i = j;
+  }
+  const p2b = props.get('2B');
+  const seg2b: number[][] = fc.features.find((f: any) => f.properties.code === '2B')?.geometry.coordinates ?? [];
+  const idx2b = seg2b.map((_, i) => i);
+  const precise = (P: number[][]) => 'M' + P.map(q => q[0].toFixed(3) + ',' + q[1].toFixed(3)).join('L');
+  type Branch = { split: number; end: number; points: { index: number; m20: number; mile: number; ft: number; x: number; y: number }[]; parts: { code: string; from: number; to: number }[]; };
+  const branches: Branch[] = runs20.map(([a, b]) => {
+    const split = project(a100, m100, [g20[a].x, g20[a].y]).m;
+    const points = g20.slice(a, b + 1).map((p, i) => { const mile = split + p.m - g20[a].m; return { index: a + i, m20: p.m, mile, ft: p.ft, x: X(mile), y: Y(p.ft) }; });
+    const parts: Branch['parts'] = [];
+    const on2b = (x: number, y: number) => !!p2b && seg2b.length > 1 && project(seg2b, idx2b, [x, y]).d <= 15;
+    for (let i = a; i < b; i++) {
+      const p = g20[i], q = g20[i + 1];
+      const code = on2b(p.x, p.y) && on2b(q.x, q.y) && on2b((p.x + q.x) / 2, (p.y + q.y) / 2) ? '2B' : '';
+      const last = parts[parts.length - 1];
+      if (last && last.code === code) last.to = i + 1 - a; else parts.push({ code, from: i - a, to: i + 1 - a });
+    }
+    return { split, end: points[points.length - 1].mile, points, parts };
+  });
+  const partSvg = (br: Branch, map: (q: Branch['points'][number]) => number[], cls: string) => br.parts.map(part => {
+    const P = br.points.slice(part.from, part.to + 1).map(map);
+    return part.code
+      ? '<path class="' + cls + '" data-seg="' + part.code + '" d="' + precise(P) + '" fill="none" stroke="' + props.get(part.code).color + '" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>'
+      : '<path class="' + cls + ' f20k-other" d="' + precise(P) + '" fill="none" stroke="#777777" stroke-width="1.3" stroke-linecap="round" stroke-linejoin="round"/>';
+  }).join('');
+  const strip = branches.length ? '<g class="f20k" aria-label="20K divergence elevation profile">' + branches.map(br => partSvg(br, q => [q.x, q.y], 'fseg f20kbranch')).join('') + '</g>' : '';
+  const mainBranch = branches.find(br => br.parts.some(p => p.code === '2B')) ?? branches[0];
+  const branchPts: number[][] = mainBranch ? mainBranch.points.map(q => [q.x, q.y]) : [];
+  const split100 = mainBranch?.split ?? 0;
+
+  // Segment transition junctions on the profile: one small clickable point per boundary (including stations and start/finish).
   const milesB: number[] = [0, ...passes.map(p => p.b)];
   let junctions = '';
   const jdata: any[] = [];
-  const dot = (x: number, y: number, j: any) => '<g class="fj" role="button" tabindex="0" data-j="' + jdata.length + '" href="' + esc(j.url) + '" target="_blank" rel="noopener" aria-label="' + esc(j.name + ' on Google Maps') + '"><circle class="fj-hit" cx="' + f1(x) + '" cy="' + f1(y) + '" r="9" fill="transparent"/><circle cx="' + f1(x) + '" cy="' + f1(y) + '" r="3.2" fill="#222" stroke="#fff" stroke-width="1.2"/></g>';
+  const jpos: number[][] = [];
+  const dot = (x: number, y: number, j: any) => { jpos.push([x, y]); return '<g class="fj" role="button" tabindex="0" data-j="' + jdata.length + '" href="' + esc(j.url) + '" target="_blank" rel="noopener" aria-label="' + esc(j.name + ' on Google Maps') + '"><circle class="fj-hit" cx="' + f1(x) + '" cy="' + f1(y) + '" r="9" fill="transparent"/><circle cx="' + f1(x) + '" cy="' + f1(y) + '" r="3.2" fill="#222" stroke="#fff" stroke-width="1.2"/></g>'; };
   milesB.forEach((m, i) => {
     const p = courseAt(c100, m);
     const b = m === 0 || i === milesB.length - 1 ? breaks.find(q => q.canonical === 'station:S/F') : nearestBreak(p);
@@ -167,21 +149,197 @@ export function renderFlowProfile(c: any, mainSvg: string, profileSvg: string): 
     junctions += dot(X(m), Y(ftAt(m)), j);
     jdata.push(j);
   });
-  if (branchPts.length) {
-    const s0 = branchPts[0];
-    const jd = { name: dome.name, mile: +split100.toFixed(3), url: gmaps(dome.coordinates), before: "20K", after: "2B", lon: dome.coordinates[0], lat: dome.coordinates[1], branch: true };
-    junctions += dot(s0[0], s0[1], jd);
-    jdata.push(jd);
-    const e = branchPts[branchPts.length - 1];
-    const co = wht.coordinates;
-    const j = { name: 'Waterhole Trail Jct', mile: +(split100 + (rejoin20 - split20)).toFixed(3), url: gmaps(co), before: '2B', after: '20K', lon: co[0], lat: co[1], branch: true, mapMile: +nearestMile(c100, co).toFixed(3) };
-    junctions += dot(e[0], e[1], j);
-    jdata.push(j);
+  for (const br of branches) {
+    [br.points[0], br.points[br.points.length - 1]].forEach((q, n) => {
+      const gp = g20[q.index];
+      let named = nearestBreak([gp.x, gp.y]);
+      if (!named) {
+        // Prefer the recorded endpoint of 2B (Dome Trail Jct lies on the 100K, slightly off the 20K departure).
+        const p = props.get('2B');
+        if (p && br.parts.some(part => part.code === '2B')) named = breaks.find(b => b.name === (n === 0 ? p.to : p.from)) ?? null;
+      }
+      const co = named ? (named.canonical && canon[named.canonical] ? canon[named.canonical].coordinates : named.coordinates) : [gp.x, gp.y];
+      const code = (n === 0 ? br.parts[0]?.code : br.parts[br.parts.length - 1]?.code) || '20K';
+      const j: any = { name: named?.name ?? 'Segment junction', mile: +q.mile.toFixed(3), url: gmaps(co), before: n === 0 ? '20K' : code, after: n === 0 ? code : '20K', lon: co[0], lat: co[1], branch: true };
+      if (n === 1) j.mapMile = +nearestMile(c100, co).toFixed(3);
+      junctions += dot(q.x, q.y, j);
+      jdata.push(j);
+    });
   }
 
+  // Obstacles: visible 100K station badges and their leaders, station dots, junction dots and axis labels.
+  const obstacles: Box[] = [];
+  const keep100: [string, number][] = (c.profiles.callouts.evp as [number, number, string, string][]).filter(e => e[3] === '100K').map(e => [e[2], +e[0].toFixed(2)]);
+  let pending: Box[] = [];
+  const profileTokens = /<path class="leader" d="M([-\d.]+),([-\d.]+)V([-\d.]+)"[^>]*\/?>|<circle cx="([-\d.]+)" cy="([-\d.]+)" r="(3|6\.3)"[^>]*\/?>|<g class="pcall" data-st="([^"]*)" data-mi="([-\d.]+)">([\s\S]*?<\/g>)/g;
+  for (const m of profileSvg.matchAll(profileTokens)) {
+    if (m[1] !== undefined) { const x = +m[1], ya = +m[2], yb = +m[3]; pending.push([x - 1, Math.min(ya, yb), x + 1, Math.max(ya, yb)]); }
+    else if (m[4] !== undefined) {
+      const x = +m[4], y = +m[5], r = +m[6], b: Box = [x - r - (r > 3 ? 1.5 : 0.5), y - r - (r > 3 ? 1.5 : 0.5), x + r + (r > 3 ? 1.5 : 0.5), y + r + (r > 3 ? 1.5 : 0.5)];
+      if (r === 3) pending.push(b); else obstacles.push(b);
+    } else {
+      const st = m[7], mm = +m[8], inner = m[9];
+      const keep = keep100.some(([s, v]) => s === st && Math.abs(v - mm) < 0.2);
+      const t = inner.match(/transform="translate\(([-\d.]+) ([-\d.]+)\)"/);
+      if (keep) {
+        obstacles.push(...pending);
+        if (t) { const x = +t[1], y = +t[2], r = inner.includes('mk-ring') ? 12.5 : 9.5; obstacles.push([x - r, y - r, x + r, y + r]); }
+      }
+      pending = [];
+    }
+  }
+  for (const [x, y] of jpos) obstacles.push([x - 4, y - 4, x + 4, y + 4]);
+  for (const m of profileSvg.matchAll(/<text class="yax" x="0" y="([-\d.]+)"/g)) obstacles.push([0, +m[1] - 19, 92, +m[1] + 5]);
+
+  const top = +(profileSvg.match(/data-trim="([-\d.]+)"/)?.[1] ?? 0);
+  const BW = 27, BH = 16;
+  const hits = (b: Box, o: Box, pad = 0) => b[0] - pad < o[2] && b[2] + pad > o[0] && b[1] - pad < o[3] && b[3] + pad > o[1];
+  const visibleLines: number[][][] = [mi.map((m: number, i: number) => [X(m), Y(ft[i])]), ...branches.map(br => br.points.map(q => [q.x, q.y]))];
+
+  // Exact intersection between a polyline edge and a rectangle (Liang\u2013Barsky).
+  const cuts = (a: number[], b: number[], r: Box) => {
+    let t0 = 0, t1 = 1; const dx = b[0] - a[0], dy = b[1] - a[1];
+    const p = [-dx, dx, -dy, dy], q = [a[0] - r[0], r[2] - a[0], a[1] - r[1], r[3] - a[1]];
+    for (let k = 0; k < 4; k++) {
+      if (p[k] === 0) { if (q[k] < 0) return false; }
+      else { const t = q[k] / p[k]; if (p[k] < 0) { if (t > t1) return false; if (t > t0) t0 = t; } else { if (t < t0) return false; if (t < t1) t1 = t; } }
+    }
+    return t0 <= t1;
+  };
+  const lineHits = (b: Box, pad = 4) => {
+    const r: Box = [b[0] - pad, b[1] - pad, b[2] + pad, b[3] + pad];
+    return visibleLines.some(P => {
+      for (let i = 1; i < P.length; i++) {
+        const a = P[i - 1], z = P[i];
+        if (Math.max(a[0], z[0]) < r[0] || Math.min(a[0], z[0]) > r[2] || Math.max(a[1], z[1]) < r[1] || Math.min(a[1], z[1]) > r[3]) continue;
+        if (cuts(a, z, r)) return true;
+      }
+      return false;
+    });
+  };
+  const clear = (b: Box, pad = 3) => b[0] >= 1 && b[2] <= W - 1 && b[1] >= top + 2 && b[3] <= H - 3 &&
+    !obstacles.some(o => hits(b, o, pad)) && !lineHits(b);
+
+  // Small inset for a divergence too short to read at the full-course scale. Same GPX points, enlarged scales.
+  let inset = '';
+  const insetBoxes: Box[] = [];
+  const hoverBranches: { pts: number[][]; code: string }[] = [];
+  for (const br of branches) for (const part of br.parts) if (part.code) hoverBranches.push({ pts: br.points.slice(part.from, part.to + 1).map(q => [q.x, q.y]), code: part.code });
+  branches.forEach((br, bi) => {
+    if (X(br.end) - X(br.split) >= 120) return;
+    const iw = 310, ih = 174;
+    let spot: Box | null = null;
+    // Prefer the open area on the right, above the descending 100K; otherwise search the chart.
+    outer: for (let y = top + 5; y + ih <= H - 5; y += 6) for (let x = W - iw - 5; x >= 5; x -= 6) {
+      const b: Box = [x, y, x + iw, y + ih];
+      if (clear(b, 8)) { spot = b; break outer; }
+    }
+    if (!spot) throw new Error('[flow profile] no clear spot for 20K inset');
+    const [ix, iy] = spot as Box;
+    obstacles.push(spot); insetBoxes.push(spot);
+    const elevations = br.points.map(q => q.ft);
+    const lo = Math.floor((Math.min(...elevations) - 5) / 10) * 10, hi = Math.ceil((Math.max(...elevations) + 5) / 10) * 10;
+    const left = ix + 66, right = ix + iw - 14, upper = iy + 47, lower = iy + ih - 29;
+    const IX = (m: number) => left + (m - br.split) / (br.end - br.split) * (right - left);
+    const IY = (v: number) => lower - (v - lo) / (hi - lo || 1) * (lower - upper);
+    const code = br.parts.find(p => p.code)?.code ?? '';
+    const sj = jdata.filter(j => j.branch);
+    const fromName = sj[bi * 2]?.name ?? '', toName = sj[bi * 2 + 1]?.name ?? '';
+    let z = '<g class="f20k-inset" aria-label="Enlarged 20K divergence elevation profile"' + (code ? ' data-seg="' + code + '"' : '') + '>';
+    z += '<rect x="' + f1(ix) + '" y="' + f1(iy) + '" width="' + iw + '" height="' + ih + '" rx="4" fill="#ffffff" stroke="#b8b8b8" stroke-width="1"/>';
+    z += '<text x="' + f1(ix + 10) + '" y="' + f1(iy + 19) + '" font-size="14" font-weight="700" fill="#2a2a2a">20K detail' + (code ? ' \u00B7 ' + esc(code) : '') + ' \u00B7 ' + (br.end - br.split).toFixed(2) + ' mi</text>';
+    z += '<text x="' + f1(ix + 10) + '" y="' + f1(iy + 35) + '" font-size="11.5" fill="#555555">' + esc(fromName + ' \u2192 ' + toName) + '</text>';
+    for (let v = Math.ceil(lo / 50) * 50; v <= hi; v += 50) z += '<path d="M' + f1(left) + ',' + f1(IY(v)) + 'H' + f1(right) + '" stroke="#e0e0e0" stroke-width="1"/><text x="' + f1(left - 6) + '" y="' + f1(IY(v)) + '" text-anchor="end" dominant-baseline="central" font-size="11.5" fill="#666666">' + v.toLocaleString('en-US') + ' ft</text>';
+    const pts = br.points.map(q => [IX(q.mile), IY(q.ft)]);
+    z += '<path d="' + precise(pts) + 'L' + f1(right) + ',' + f1(lower) + 'L' + f1(left) + ',' + f1(lower) + 'Z" fill="#888888" fill-opacity="0.12"/>';
+    z += '<path d="M' + f1(left) + ',' + f1(lower) + 'H' + f1(right) + 'M' + f1(left) + ',' + f1(upper) + 'V' + f1(lower) + '" fill="none" stroke="#888888" stroke-width="1"/>';
+    z += partSvg(br, q => [IX(q.mile), IY(q.ft)], 'f20k-detail');
+    for (const q of [pts[0], pts[pts.length - 1]]) z += '<circle cx="' + f1(q[0]) + '" cy="' + f1(q[1]) + '" r="3" fill="#222" stroke="#fff" stroke-width="1"/>';
+    z += '<text x="' + f1(left) + '" y="' + f1(lower + 18) + '" text-anchor="start" font-size="11.5" fill="#666666">' + br.split.toFixed(2) + 'm</text>';
+    z += '<text x="' + f1(right) + '" y="' + f1(lower + 18) + '" text-anchor="end" font-size="11.5" fill="#666666">' + br.end.toFixed(2) + 'm</text>';
+    inset += z + '</g>';
+  });
+
+  const pill = (x: number, y: number, w: number, h: number, p: any, text: string, fs: number) =>
+    '<g class="fseglab" data-seg="' + esc(p.code) + '"><rect x="' + f1(x - w / 2) + '" y="' + f1(y - h / 2) + '" width="' + f1(w) + '" height="' + f1(h) + '" rx="' + f1(h / 2) + '" fill="' + p.color + '" stroke="#ffffff" stroke-width="1.3"/>' +
+    '<text x="' + f1(x) + '" y="' + f1(y + 0.5) + '" text-anchor="middle" dominant-baseline="central" font-size="' + fs + '" font-weight="700" fill="' + (p.labelInk || '#ffffff') + '">' + esc(text) + '</text></g>';
+
+  // Same placement rule as the station badges in panels.ts: straight above (then below) the anchor,
+  // stepping vertically until clear. Highest anchor first; retry with a blocked label moved to the front.
+  type Lab = { code: string; text: string; x: number; y: number; w: number; h: number; p: any; tag?: boolean };
+  type Placed = { l: Lab; y: number; b: Box; lead: Box | null };
+  const labs: Lab[] = passes.map(ps => { const md = (ps.a + ps.b) / 2; return { code: ps.code, text: ps.code, x: f1(X(md)), y: Y(ftAt(md)), w: BW, h: BH, p: props.get(ps.code) }; });
+  for (const br of branches) {
+    const at = (m: number) => {
+      const P = br.points;
+      for (let i = 1; i < P.length; i++) if (m <= P[i].mile) { const a = P[i - 1], b = P[i], t = (m - a.mile) / ((b.mile - a.mile) || 1); return [a.x + t * (b.x - a.x), a.y + t * (b.y - a.y)]; }
+      return [P[P.length - 1].x, P[P.length - 1].y];
+    };
+    for (const part of br.parts) if (part.code === '2B') {
+      const q = at((br.points[part.from].mile + br.points[part.to].mile) / 2);
+      labs.push({ code: '2B', text: '2B', x: f1(q[0]), y: q[1], w: BW, h: BH, p: p2b });
+    }
+    const e = br.points[br.points.length - 1];
+    labs.push({ code: '', text: '20K', x: f1(e.x), y: e.y, w: 29, h: 16, p: null, tag: true });
+  }
+  const place = (order: number[]): Placed[] | number => {
+    const res: Placed[] = [];
+    for (let oi = 0; oi < order.length; oi++) {
+      const l = labs[order[oi]];
+      const tiers: number[] = [];
+      for (let ty = l.y - l.h / 2 - 7; ty - l.h / 2 > top + 2; ty -= 2) tiers.push(ty);
+      for (let ty = l.y + l.h / 2 + 7; ty + l.h / 2 < H - 3; ty += 2) tiers.push(ty);
+      let found: Placed | null = null;
+      for (const ty of tiers) {
+        const x = l.x, y = f1(ty), b: Box = [x - l.w / 2, y - l.h / 2, x + l.w / 2, y + l.h / 2];
+        if (!clear(b)) continue;
+        if (res.some(p => hits(b, p.b, 4) || (p.lead && hits(b, p.lead, 2)))) continue;
+        const edge = y < l.y ? b[3] + 1 : b[1] - 1;
+        const lead: Box | null = Math.abs(y - l.y) > l.h / 2 + 9 ? [x - 0.5, Math.min(edge, l.y), x + 0.5, Math.max(edge, l.y)] : null;
+        if (lead) {
+          if (res.some(p => hits(lead, p.b, 2))) continue;
+          // Avoid drawing through station badges, axis text and the inset; junction and station dots are on the profile line.
+          if (obstacles.some(o => (o[2] - o[0] > 10) && hits(lead, o, 1))) continue;
+        }
+        found = { l, y, b, lead }; break;
+      }
+      if (!found) return oi;
+      res.push(found);
+    }
+    return res;
+  };
+  const order = labs.map((_, i) => i).sort((a, b) => labs[a].y - labs[b].y || labs[a].x - labs[b].x);
+  let result = place(order);
+  for (let n = 0; typeof result === 'number' && n < 60; n++) { const [g] = order.splice(result, 1); order.unshift(g); result = place(order); }
+  if (typeof result === 'number') throw new Error('[flow profile] no clear spot for segment label ' + labs[order[result]].text);
+  const placedLabels: Placed[] = result;
+  let labelLeaders = '', labelMarks = '';
+  for (const l of labs) {
+    const p = placedLabels.find(q => q.l === l)!;
+    if (p.lead) labelLeaders += '<line class="fseglead" x1="' + f1(l.x) + '" y1="' + f1(p.lead[1]) + '" x2="' + f1(l.x) + '" y2="' + f1(p.lead[3]) + '" stroke="#666666" stroke-width="0.9"/>';
+    if (l.tag) labelMarks += '<text class="f20klab" x="' + f1(l.x) + '" y="' + f1(p.y + 0.5) + '" text-anchor="middle" dominant-baseline="central" font-size="11" font-weight="700" fill="#5b6b78">20K</text>';
+    else labelMarks += pill(l.x, p.y, l.w, l.h, l.p, l.text, 11);
+  }
   const segs: Record<string, any> = {};
-  for (const [code, p] of props) segs[code] = { name: p.name, miles: p.miles, sweep: p.sweep, color: p.color };
-  const data = { passes: passes.map(p => [p.code, +p.a.toFixed(3), +p.b.toFixed(3)]), segs, b2: branchPts.length ? { pts: branchPts, split: +split100.toFixed(3) } : null, junctions: jdata, st100: (c.profiles.callouts.evp as [number, number, string, string][]).filter(e => e[3] === '100K').map(e => [e[2], +((e[0]).toFixed(2))]), hard };
-  const svg = '<g class="flowprof" aria-label="100K elevation profile by sweep segment">' + lines + strip + labels + junctions + '</g>';
+  const canonical = readCanonicalPoints(root);
+  for (const f of fc.features) {
+    const p = f.properties, a = segmentEndpoint(f, 'from', canonical), b = segmentEndpoint(f, 'to', canonical);
+    segs[p.code] = { name: p.name, miles: p.miles, sweep: p.sweep, color: p.color, start: { url: googleMapsUrl(a), name: p.from }, end: { url: googleMapsUrl(b), name: p.to } };
+  }
+  let lines = '';
+
+  for (const ps of passes) {
+    const p = props.get(ps.code);
+    if (!p) throw new Error('[flow profile] unknown segment ' + ps.code);
+    lines += '<path class="fseg" data-seg="' + esc(ps.code) + '" data-a="' + ps.a.toFixed(3) + '" data-b="' + ps.b.toFixed(3) + '" d="' + lineD(slice(ps.a, ps.b)) + '" fill="none" stroke="' + p.color + '" stroke-width="4" stroke-linecap="butt" stroke-linejoin="round"/>';
+  }
+  const hard: string[] = [];
+  const data = {
+    passes: passes.map(p => [p.code, +p.a.toFixed(3), +p.b.toFixed(3)]), segs,
+    b2: branchPts.length ? { pts: branchPts, split: +split100.toFixed(3) } : null,
+    branches: branches.map(br => ({ split: br.split, end: br.end, points: br.points.map(q => [q.m20, q.mile, q.ft]) })),
+    hoverBranches, insets: insetBoxes, junctions: jdata, st100: keep100, hard
+  };
+  const svg = '<g class="flowprof" aria-label="100K elevation profile by sweep segment">' + lines + strip + inset + labelLeaders + labelMarks + junctions + '</g>';
   return { svg, data };
 }
