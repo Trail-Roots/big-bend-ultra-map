@@ -1047,19 +1047,26 @@ ul.st-timing .cutv .cut-note{display:block;white-space:normal;overflow-wrap:anyw
 
 svg.mainmap g.layer[data-layer="dots"],svg.mainmap g.layer[data-layer="dots"] circle,svg.mainmap g.layer[data-layer="dots"] g{pointer-events:none}
 svg.mainmap g.layer[data-layer="access"] g.sweeproute.swept,svg.mainmap g.layer[data-layer="access"] g.sweeproute.sweep-pending{opacity:.6;filter:saturate(.85)}
+/* Runner view: masked copies of the course carry the same fade as the Volunteer segment routes. */
+svg.mainmap g.runnerfades g.runner-fade.swept,svg.mainmap g.runnerfades g.runner-fade.sweep-pending{opacity:.6;filter:saturate(.85)}
+html.sweepview svg.mainmap g.runnerfades{display:none}
+@media print{svg.mainmap g.runnerfades,svg.mainmap #runner-course-mask{display:none!important}}
 svg.mainmap g.sweeplayer g.swbadge,svg.mainmap g.sweeplayer g.sweepbreak,svg.mainmap g.sweeplayer g.swbadge *{opacity:1;filter:none}
 svg.mainmap g.sweeplayer g.swbadge[data-state="pending"] > rect,svg.mainmap g.sweeplayer g.swbadge[data-state="pending"] > text,svg.mainmap g.sweeplayer g.swbadge[data-state="closed"] > rect,svg.mainmap g.sweeplayer g.swbadge[data-state="closed"] > text,svg.mainmap g.sweeplayer g.sweep-leader[data-state="pending"] > line,svg.mainmap g.sweeplayer g.sweep-leader[data-state="closed"] > line{opacity:.6}
 svg.mainmap .swbadge .sweep-closed,svg.mainmap .swbadge .sweep-waiting{display:none}
 svg.mainmap .swbadge[data-state="closed"] .sweep-closed,svg.mainmap .swbadge[data-state="pending"] .sweep-waiting{display:inline}
 
-/* Closed aid stations in Volunteer (Flow) mode. */
-.station-closed{display:none;pointer-events:none;opacity:1}
+/* Closed aid stations, and stations not yet open, in both Runner and Volunteer views. */
+.station-closed,.station-waiting{display:none;pointer-events:none;opacity:1}
+.station-waiting .sweep-waiting{display:inline}
 @media screen{
- html.sweepview svg.mainmap g.marker[data-station-state="closed"] > .station-original,
- html.sweepview svg.mainmap g.stlabel[data-station-state="closed"],
- html.sweepview #pb-prof > svg.profile g.pcall g.marker[data-station-state="closed"] > .station-original{opacity:.6}
- html.sweepview svg.mainmap g.marker[data-station-state="closed"] > .station-closed,
- html.sweepview #pb-prof > svg.profile g.pcall g.marker[data-station-state="closed"] > .station-closed{display:inline;opacity:1}
+ svg.mainmap g.marker[data-station-state="closed"] > .station-original,
+ svg.mainmap g.stlabel[data-station-state="closed"],
+ #pb-prof > svg.profile g.pcall g.marker[data-station-state="closed"] > .station-original{opacity:.6}
+ svg.mainmap g.marker[data-station-state="closed"] > .station-closed,
+ #pb-prof > svg.profile g.pcall g.marker[data-station-state="closed"] > .station-closed{display:inline;opacity:1}
+ svg.mainmap g.marker[data-station-state="pending"] > .station-waiting,
+ #pb-prof > svg.profile g.pcall g.marker[data-station-state="pending"] > .station-waiting{display:inline;opacity:1}
 }
 
 /* Flow view: runner charts above the segment list. Keep the elevation chart laid out to preserve the panel footprint. */

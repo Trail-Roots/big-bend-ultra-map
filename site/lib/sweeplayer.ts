@@ -276,7 +276,30 @@ export function sweepLayer(c: any, V: any, access: string): string {
   const far = 100000;
   const defs = '<defs><mask id="sweep-route-mask" maskUnits="userSpaceOnUse" x="' + -far + '" y="' + -far + '" width="' + 2 * far + '" height="' + 2 * far + '">' +
     '<rect x="' + -far + '" y="' + -far + '" width="' + 2 * far + '" height="' + 2 * far + '" fill="#fff"/>' + mask + '</mask></defs>';
-  return defs + '<g class="sweeproutes" style="display:none">' + flowRoutes(c, V, fc, access) + '</g>' +
+  const flow = flowRoutes(c, V, fc, access);
+  // Runner view: the course keeps its own trail-type artwork. To fade closed (or not yet open) segments there without
+  // splitting dashed paths, which would restart their dash patterns, each segment gets a copy of the whole access layer
+  // masked to that segment, drawn over the original, which is masked to hide the same stretches while they are faded.
+  const segPaths = new Map<string, string[]>();
+  for (const m of flow.matchAll(/<g class="sweeproute" data-sweep-seg="([^"]+)"[^>]*>([\s\S]*?)<\/g>/g)) {
+    const ds = [...m[2].matchAll(/\sd="([^"]*)"/g)].map(d => d[1]);
+    segPaths.set(m[1], [...(segPaths.get(m[1]) ?? []), ...ds]);
+  }
+  const cover = 24; // wider than any route artwork (4x4 tread spans about 7)
+  const strokePaths = (code: string, color: string) => (segPaths.get(code) ?? []).map(d => '<path d="' + d + '" fill="none" stroke="' + color + '" stroke-width="' + cover + '" stroke-linecap="butt" stroke-linejoin="round"/>').join('');
+  const maskBox = 'maskUnits="userSpaceOnUse" x="' + -far + '" y="' + -far + '" width="' + 2 * far + '" height="' + 2 * far + '"';
+  let runnerDefs = '<mask id="runner-course-mask" ' + maskBox + '><rect x="' + -far + '" y="' + -far + '" width="' + 2 * far + '" height="' + 2 * far + '" fill="#fff"/>';
+  let runnerFades = '';
+  for (const f of fc.features as any[]) {
+    const code = String(f.properties.code), id = esc(code);
+    if (!segPaths.get(code)?.length) continue;
+    runnerDefs += '<g class="runner-cut" data-sweep-seg="' + id + '" style="display:none">' + strokePaths(code, '#000') + '</g>';
+    runnerDefs += '<mask id="runner-seg-' + id + '" ' + maskBox + '><rect x="' + -far + '" y="' + -far + '" width="' + 2 * far + '" height="' + 2 * far + '" fill="#000"/>' + strokePaths(code, '#fff') + '</mask>';
+    runnerFades += '<g class="runner-fade" data-sweep-seg="' + id + '" mask="url(#runner-seg-' + id + ')" style="display:none" aria-hidden="true">' + access + '</g>';
+  }
+  runnerDefs += '</mask>';
+  const runner = '<!--runner-fades--><defs>' + runnerDefs + '</defs><g class="runnerfades" pointer-events="none">' + runnerFades + '</g><!--/runner-fades-->';
+  return defs + '<g class="sweeproutes" style="display:none">' + flow + '</g>' + runner +
     '<metadata id="sweep-course-data">' + esc(JSON.stringify(courses)) + '</metadata>' +
     '<metadata id="sweep-return-data">' + esc(JSON.stringify(returnCourses)) + '</metadata>' +
     '<g class="sweeplayer" aria-label="Volunteer sweep segments" style="display:none;pointer-events:none">' + leaders + dots + badges + '</g>';

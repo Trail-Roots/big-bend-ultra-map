@@ -236,13 +236,38 @@ if (hdEl && prof) {
     if (g.dataset.stationClose !== undefined) stationClosures.set(g.dataset.station!, +g.dataset.stationClose);
   });
   const closedTemplate = main.querySelector<SVGGElement>('g.sweeplayer g.swbadge > g.sweep-closed');
+  // The "not yet open" clock is the segment clock itself (g.sweep-waiting), cloned like the closed X.
+  const waitingTemplate = main.querySelector<SVGGElement>('g.sweeplayer g.swbadge > g.sweep-waiting');
+  const stationOpenings = new Map<string, number>();
+  main.querySelectorAll<SVGGElement>('g.stpick[data-station][data-station-open]').forEach(g => {
+    stationOpenings.set(g.dataset.station!, +g.dataset.stationOpen!);
+  });
   const stationLegs = new Map<string, Record<string, number[][]>>();
   main.querySelectorAll<SVGGElement>('g.stpick[data-station]').forEach(g => {
     if (g.dataset.stationLegs) stationLegs.set(g.dataset.station!, JSON.parse(g.dataset.stationLegs));
   });
-  const setStationClosed = (g: SVGElement, closed: boolean) => {
-    if (closed) { if (g.dataset.stationState !== 'closed') g.dataset.stationState = 'closed'; }
+  const setStationState = (g: SVGElement, state: '' | 'closed' | 'pending') => {
+    if (state) { if (g.dataset.stationState !== state) g.dataset.stationState = state; }
     else if (g.dataset.stationState !== undefined) delete g.dataset.stationState;
+  };
+  // Same placement as the closed X: upper right of the station marker, in proportion on the smaller profile markers.
+  const addStationBadge = (marker: SVGGraphicsElement, template: SVGGElement, cls: string) => {
+    const badge = template.cloneNode(true) as SVGGElement;
+    const circle = badge.querySelector('circle')!;
+    const dot = marker.querySelector<SVGUseElement>('use[href="#mk-dot"]');
+    const scale = +((dot?.getAttribute('transform') || '').match(/scale\(([-\d.]+)\)/)?.[1] ?? 1);
+    const d = Math.sqrt(2000) / 2 * .95 * scale;
+    const wrapper = document.createElementNS('http://www.w3.org/2000/svg', 'g');
+    wrapper.setAttribute('class', cls);
+    wrapper.setAttribute('aria-hidden', 'true');
+    let transform = 'translate(' + (d - +circle.getAttribute('cx')!) + ' ' + (-d - +circle.getAttribute('cy')!) + ')';
+    if (marker.closest('g.pcall')) {
+      transform = 'translate(' + d + ' ' + (-d) + ') scale(' + scale + ') translate(' + (-(+circle.getAttribute('cx')!)) + ' ' + (-(+circle.getAttribute('cy')!)) + ')';
+    }
+    wrapper.setAttribute('transform', transform);
+    wrapper.appendChild(badge);
+    for (const child of marker.children) child.classList.add('station-original');
+    marker.appendChild(wrapper);
   };
   const updateStations = (t: number) => {
     // Like segments, stations wait for runners who were here or approaching when the final cutoff passed.
@@ -279,29 +304,14 @@ if (hdEl && prof) {
     for (const marker of markers) {
       const st = marker.closest('g.pcall')?.getAttribute('data-st') ?? marker.getAttribute('data-station') ?? '';
       const isClosed = closed(st);
-      if (isClosed && closedTemplate && !marker.querySelector(':scope > .station-closed')) {
-        const badge = closedTemplate.cloneNode(true) as SVGGElement;
-        const circle = badge.querySelector('circle')!;
-        const dot = marker.querySelector<SVGUseElement>('use[href="#mk-dot"]');
-        const scale = +((dot?.getAttribute('transform') || '').match(/scale\(([-\d.]+)\)/)?.[1] ?? 1);
-        const d = Math.sqrt(2000) / 2 * .95 * scale;
-        const wrapper = document.createElementNS('http://www.w3.org/2000/svg', 'g');
-        wrapper.setAttribute('class', 'station-closed');
-        wrapper.setAttribute('aria-hidden', 'true');
-        let transform = 'translate(' + (d - +circle.getAttribute('cx')!) + ' ' + (-d - +circle.getAttribute('cy')!) + ')';
-        if (marker.closest('g.pcall')) {
-          // Profile station markers are smaller; keep the closed badge in the same proportion.
-          transform = 'translate(' + d + ' ' + (-d) + ') scale(' + scale + ') translate(' + (-(+circle.getAttribute('cx')!)) + ' ' + (-(+circle.getAttribute('cy')!)) + ')';
-        }
-        wrapper.setAttribute('transform', transform);
-        wrapper.appendChild(badge);
-        for (const child of marker.children) child.classList.add('station-original');
-        marker.appendChild(wrapper);
-      }
-      setStationClosed(marker, isClosed);
+      const opens = stationOpenings.get(st);
+      const isPending = !isClosed && t >= 0 && opens !== undefined && t + 1e-6 < opens;
+      if (isClosed && closedTemplate && !marker.querySelector(':scope > .station-closed')) addStationBadge(marker, closedTemplate, 'station-closed');
+      if (isPending && waitingTemplate && !marker.querySelector(':scope > .station-waiting')) addStationBadge(marker, waitingTemplate, 'station-waiting');
+      setStationState(marker, isClosed ? 'closed' : isPending ? 'pending' : '');
     }
     main.querySelectorAll<SVGElement>('g.stlabel[data-station]').forEach(label => {
-      setStationClosed(label, closed(label.dataset.station!));
+      setStationState(label, closed(label.dataset.station!) ? 'closed' : '');
     });
   };
 
@@ -336,8 +346,35 @@ if (hdEl && prof) {
           route.classList.toggle('sweep-pending', state === 'pending');
         }
       }
+      // Runner view: same states, same fade classes, on the masked copies of the course.
+      for (const fade of runnerFades.get(code) ?? []) {
+        if (fade.dataset.state !== state) {
+          fade.dataset.state = state;
+          fade.classList.toggle('swept', state === 'closed');
+          fade.classList.toggle('sweep-pending', state === 'pending');
+          fade.style.display = state === 'open' ? 'none' : '';
+        }
+      }
+      for (const cut of runnerCuts.get(code) ?? []) {
+        const hide = state !== 'open';
+        const want = hide ? '' : 'none';
+        if (cut.style.display !== want) cut.style.display = want;
+      }
     }
+    updateRunnerCourseMask(t);
   };
+  const runnerFades = new Map<string, SVGGElement[]>(), runnerCuts = new Map<string, SVGGElement[]>();
+  main.querySelectorAll<SVGGElement>('g.runner-fade[data-sweep-seg]').forEach(g => { const k = g.dataset.sweepSeg!; runnerFades.set(k, [...(runnerFades.get(k) ?? []), g]); });
+  main.querySelectorAll<SVGGElement>('g.runner-cut[data-sweep-seg]').forEach(g => { const k = g.dataset.sweepSeg!; runnerCuts.set(k, [...(runnerCuts.get(k) ?? []), g]); });
+  const runnerAccess = main.querySelector<SVGGElement>('g.layer[data-layer="access"]');
+  const updateRunnerCourseMask = (t: number) => {
+    if (!runnerAccess) return;
+    const on = t >= 0 && !document.documentElement.classList.contains('sweepview') && matchMedia('screen').matches
+      && [...runnerCuts.values()].some(gs => gs.some(g => g.style.display !== 'none'));
+    if (on) { if (runnerAccess.getAttribute('mask') !== 'url(#runner-course-mask)') runnerAccess.setAttribute('mask', 'url(#runner-course-mask)'); }
+    else if (runnerAccess.getAttribute('mask') === 'url(#runner-course-mask)') runnerAccess.removeAttribute('mask');
+  };
+  document.addEventListener('bbu-viewchange', () => updateSweeps(tShown));
   document.querySelector('#pb-prof > svg.profile')?.addEventListener('profilescale', () => { updateStations(tShown); });
   let tShown = -1, hovY = -1; // hovY: pointer y in the timeline (−1 = auto-play: time only)
   const pc = (mpm: number) => { const v = Math.round(mpm * 60); return `${Math.floor(v / 60)}:${String(v % 60).padStart(2, '0')}`; };
@@ -631,6 +668,7 @@ function positionNavPill() {
 function setSweepView(on: boolean) {
   document.documentElement.classList.toggle('sweepview', on);
   applyFlowView(on && !matchMedia('print').matches);
+  document.dispatchEvent(new Event('bbu-viewchange'));
   syncNavToggles();
 }
 function exitFlowForOverview() {
