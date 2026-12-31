@@ -45,16 +45,16 @@ const BADGE_POS: Record<string, { t: number; dx: number; dy: number; leader?: bo
   '1A': { t: 0.48, dx: 18,  dy: -6,  leader: true },
   '3A': { t: 0.62, dx: 36.5,  dy: -30.6,  leader: true },
   '4A': { t: 0.50, dx: -28, dy: -5,  leader: true },
-  '5A': { t: 0.233418, dx: 34.7,  dy: -20.3,  leader: true },
-  '5B': { t: 0.50, dx: 0,   dy: -23, leader: true },
-  '5C': { t: 0.50, dx: -25, dy: 0,   leader: true },
+  '6A': { t: 0.233418, dx: 34.7,  dy: -20.3,  leader: true },
+  '6B': { t: 0.50, dx: 0,   dy: -23, leader: true },
+  '5A': { t: 0.50, dx: -25, dy: 0,   leader: true },
   '7A': { t: 0.52, dx: 46.4,  dy: 37.3,  leader: true },
   '7B': { t: 0.45, dx: 27,  dy: 8,   leader: true },
-  '6A': { t: 0.52, dx: 19,  dy: -5,  leader: true },
-  '6B': { t: 0.78, dx: -23, dy: 0,   leader: true },
-  '6D': { t: 0.50, dx: -20, dy: 0,   leader: true },
-  '6C': { t: 0.45, dx: -23, dy: 0,   leader: true },
-  '5D': { t: 0.58098, dx: -21, dy: 4,   leader: true },
+  '6C': { t: 0.52, dx: 19,  dy: -5,  leader: true },
+  '6D': { t: 0.78, dx: -23, dy: 0,   leader: true },
+  '6F': { t: 0.50, dx: -20, dy: 0,   leader: true },
+  '6E': { t: 0.45, dx: -23, dy: 0,   leader: true },
+  '5B': { t: 0.58098, dx: -21, dy: 4,   leader: true },
   '3B': { t: 0.62, dx: -22, dy: -3,  leader: true },
   '2A': { t: 0.42, dx: 6,   dy: 23,  leader: true },
 };
@@ -200,8 +200,10 @@ export function sweepLayer(c: any, V: any, access: string): string {
   const segmentOpenings = new Map<string, { station: string; at: number | null }>();
   for (const f of fc.features) {
     const p = f.properties, sweep = String(p.sweep);
-    if (!releaseOpenings.has(sweep)) {
-      const wanted = openingStationBySweep[sweep] ?? '';
+    // A sweep-release override may retain the segment's existing opening station.
+    const wanted = p.openingStation ?? openingStationBySweep[sweep] ?? '';
+    const openingKey = sweep + '|' + wanted;
+    if (!releaseOpenings.has(openingKey)) {
       const station = course.some(q => String(q.station) === wanted) ? wanted : '';
       let at: number | null = null;
       if (station === 'S/F') at = Number.isFinite(firstStart) ? firstStart : null;
@@ -211,9 +213,9 @@ export function sweepLayer(c: any, V: any, access: string): string {
         at = mt ? (Number(mt[1]) % 12 + (mt[3].toLowerCase() === 'p' ? 12 : 0)) * 60 + Number(mt[2] ?? 0) : null;
       }
       if (at === null) console.warn('[sweep] no opening time for station ' + station + ' (sweep ' + sweep + ')');
-      releaseOpenings.set(sweep, { station, at });
+      releaseOpenings.set(openingKey, { station, at });
     }
-    segmentOpenings.set(p.code, releaseOpenings.get(sweep)!);
+    segmentOpenings.set(p.code, releaseOpenings.get(openingKey)!);
   }
   const openingFor = (code: string) => {
     const opening = segmentOpenings.get(code);

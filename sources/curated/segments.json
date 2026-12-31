@@ -1,6 +1,24 @@
 {
- "note": "Volunteer sweep segments, approved Dec 30, 2026. Each vertex is a [course, index] reference into sources/gpx (0-based track point), except the drawn 5B Chimney Rock cutoff, whose interior vertices are [lon, lat]. scripts/segments.ts builds content/segments.geojson from this file and the GPX. Segment miles are the published GPX miles. Station and POI endpoints reference canonical points derived from the main-map locations snapped to the nearest 100K GPX track point. A null miles value is computed from the generated track.",
+ "note": "Volunteer sweep segments, approved Dec 30, 2026. Each vertex is a [course, index] reference into sources/gpx (0-based track point), except the drawn 6B Chimney Rock cutoff, whose interior vertices are [lon, lat]. scripts/segments.ts builds content/segments.geojson from this file and the GPX. Segment miles are the published GPX miles. Station and POI endpoints reference canonical points derived from the main-map locations snapped to the nearest 100K GPX track point. A null miles value is computed from the generated track.",
  "total_unique_miles": 54.25,
+ "sweepReleaseOverrides": {
+  "Old Government Rd": {
+   "cutoff": {
+    "course": "100K",
+    "station": "5",
+    "visit": 1
+   },
+   "openingStation": "3"
+  },
+  "Chimney Rock Cutoff": {
+   "cutoff": {
+    "course": "100K",
+    "station": "5",
+    "visit": 1
+   },
+   "openingStation": "3"
+  }
+ },
  "segments": [
   {
    "code": "7A",
@@ -1084,7 +1102,7 @@
    ]
   },
   {
-   "code": "6A",
+   "code": "6C",
    "name": "Solitario Rd North",
    "from": "Paso al Solitario Aid",
    "to": "Main Park Rd Jct",
@@ -1611,7 +1629,7 @@
    ]
   },
   {
-   "code": "6B",
+   "code": "6D",
    "name": "Main Park / Pila Montoya",
    "from": "Main Park Rd Jct",
    "to": "Pila Montoya 3",
@@ -1946,7 +1964,7 @@
    ]
   },
   {
-   "code": "6C",
+   "code": "6E",
    "name": "Pila Montoya Trail",
    "from": "Pila Montoya 3",
    "to": "Fresno Canyon Rd Jct",
@@ -2269,7 +2287,7 @@
    ]
   },
   {
-   "code": "6D",
+   "code": "6F",
    "name": "Fresno Canyon Rd North",
    "from": "Fresno Canyon Rd Jct",
    "to": "Righthand Shutup Aid",
@@ -2585,7 +2603,7 @@
    ]
   },
   {
-   "code": "5A",
+   "code": "6A",
    "name": "Old Government Rd",
    "from": "Buena Suerte / Old Gov't Jct",
    "to": "Rincon Junction",
@@ -3775,7 +3793,7 @@
    ]
   },
   {
-   "code": "5B",
+   "code": "6B",
    "name": "Chimney Rock Cutoff",
    "from": "Chimney Rock / Rincon Loop Jct",
    "to": "Fresno Canyon Rd Jct",
@@ -4391,7 +4409,7 @@
    ]
   },
   {
-   "code": "5C",
+   "code": "5A",
    "name": "Fresno Canyon Rd (Mid)",
    "from": "Rincon Junction",
    "to": "Righthand Shutup Aid",
@@ -4686,7 +4704,7 @@
    ]
   },
   {
-   "code": "5D",
+   "code": "5B",
    "name": "Fresno Canyon Rd South",
    "from": "Rincon Junction",
    "to": "Whit Roy Aid",
@@ -9963,5 +9981,5 @@
    "canonical": "poi:Pila Montoya 3"
   }
  ],
- "drawing5B": "Proposal drawing only: TPWD park map and OSM Chimney Rock Cutoff Trail, connecting the selected 100K points. Published mileage retained from the original 55K GPX."
+ "drawing6B": "Proposal drawing only: TPWD park map and OSM Chimney Rock Cutoff Trail, connecting the selected 100K points. Published mileage retained from the original 55K GPX."
 }
