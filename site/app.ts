@@ -469,10 +469,16 @@ function setSweepView(on: boolean) {
   syncNavToggles();
 }
 function exitFlowForOverview() {
-  if (document.documentElement.classList.contains('sweepview')) {
-    setSweepView(false);
-    setRaceView('cal');
+  if (document.documentElement.classList.contains('sweepview')) setSweepView(false);
+  setRaceView('cal');
+  for (const kind of ['race', 'cat']) {
+    const selected = [...document.querySelectorAll<HTMLInputElement>('input[data-' + kind + ']')].filter((i) => i.checked);
+    if (!selected.length) continue;
+    selected.forEach((i) => { i.checked = false; });
+    const all = document.querySelector<HTMLInputElement>('input[data-' + kind + '-all]');
+    if (all) { all.checked = true; all.dispatchEvent(new Event('change', { bubbles: true })); }
   }
+  document.querySelectorAll<SVGSVGElement>('svg.mainmap').forEach((svg) => zoomToBox(svg, null));
   syncNavToggles();
 }
 /** Scroll only as far as needed to bring the whole main map into view (never further down to the flow chart). */
@@ -915,7 +921,7 @@ if (document.documentElement.classList.contains('embed') && parent !== window) {
   const fromHash = () => { const h = decodeURIComponent(location.hash); let m;
     if (h === '#drop-bags') goDropBags();
     else if (h === '#overview') { exitFlowForOverview(); markSitenav('#overview'); scrollToOverview(); }
-    else if (h === '#calendar' || h === '#flow') { setRaceView(h === '#flow' ? 'tl' : 'cal'); setSweepView(h === '#flow'); markSitenav(h); if (h === '#flow') scrollToFitMainMap(); else { const box = document.getElementById('pb-cal'); if (box) scrollToTarget(box); } }
+    else if (h === '#calendar' || h === '#flow') { setRaceView(h === '#flow' ? 'tl' : 'cal'); setSweepView(h === '#flow'); markSitenav(h); scrollToFitMainMap(); }
     else if (h === '#distances' || h === '#stations') { setSweepView(false); const el = document.getElementById(h.slice(1)); if (el) { markSitenav(h); scrollToTarget(el); } }
     else if (h === '#venue-map') { setSweepView(false); markSitenav(h); document.dispatchEvent(new Event('bbu-open-plan')); }
     else if (!h || h === '#') { markSitenav('#overview'); }
@@ -1089,7 +1095,7 @@ if (document.documentElement.classList.contains('embed') && parent !== window) {
         e.preventDefault();
         if (href === '#calendar' || href === '#flow') {
           const flow = document.documentElement.classList.contains('sweepview');
-          if ((href === '#flow') === flow) return;
+          if ((href === '#flow') === flow && href !== '#calendar') return;
           setRaceView(href === '#flow' ? 'tl' : 'cal'); setSweepView(href === '#flow');
         }
         else setSweepView(false);
@@ -1098,7 +1104,7 @@ if (document.documentElement.classList.contains('embed') && parent !== window) {
         holdNav = href;
         markSitenav(href);
         history.replaceState(null, '', href);
-        if (href === '#flow') scrollToFitMainMap(); else if (el) scrollToTarget(el);
+        if (href === '#flow' || href === '#calendar') scrollToFitMainMap(); else if (el) scrollToTarget(el);
       }
     });
     const box = document.getElementById('pb-cal'), dist = document.getElementById('distances'), st = document.getElementById('stations');
