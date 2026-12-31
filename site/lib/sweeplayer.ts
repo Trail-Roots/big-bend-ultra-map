@@ -43,20 +43,20 @@ function nearest(lines: SegLine[]) {
 
 const BADGE_POS: Record<string, { t: number; dx: number; dy: number; leader?: boolean }> = {
   '1A': { t: 0.48, dx: 18,  dy: -6,  leader: true },
-  '3A': { t: 0.62, dx: 36.5,  dy: -30.6,  leader: true },
-  '2B': { t: 0.50, dx: -28, dy: -5,  leader: true },
-  '7A': { t: 0.233418, dx: 34.7,  dy: -20.3,  leader: true },
+  '2A': { t: 0.62, dx: 36.5,  dy: -30.6,  leader: true },
+  '3A': { t: 0.50, dx: -28, dy: -5,  leader: true },
+  '4B': { t: 0.233418, dx: 34.7,  dy: -20.3,  leader: true },
   '4C': { t: 0.50, dx: 0,   dy: -23, leader: true },
-  '4A': { t: 0.50, dx: -25, dy: 0,   leader: true },
+  '4D': { t: 0.50, dx: -25, dy: 0,   leader: true },
   '6A': { t: 0.52, dx: 46.4,  dy: 37.3,  leader: true },
   '6B': { t: 0.45, dx: 27,  dy: 8,   leader: true },
   '5A': { t: 0.52, dx: 19,  dy: -5,  leader: true },
   '5B': { t: 0.78, dx: -23, dy: 0,   leader: true },
-  '5D': { t: 0.50, dx: -20, dy: 0,   leader: true },
+  '4A': { t: 0.50, dx: -20, dy: 0,   leader: true },
   '5C': { t: 0.45, dx: -23, dy: 0,   leader: true },
-  '4B': { t: 0.58098, dx: -21, dy: 4,   leader: true },
-  '3B': { t: 0.62, dx: -22, dy: -3,  leader: true },
-  '2A': { t: 0.42, dx: 6,   dy: 23,  leader: true },
+  '4E': { t: 0.58098, dx: -21, dy: 4,   leader: true },
+  '2B': { t: 0.62, dx: -22, dy: -3,  leader: true },
+  '2C': { t: 0.42, dx: 6,   dy: 23,  leader: true },
 };
 
 function pointAtFrac(pts: P[], frac: number): P {
@@ -191,9 +191,8 @@ export function sweepLayer(c: any, V: any, access: string): string {
   const tierOpenings = new Map<number, { station: string; at: number | null }>();
   const tiers = new Set<number>((fc.features as any[]).map(f => Number(f.properties.code.match(/^(\d+)[A-Z]+$/)?.[1])).filter(Number.isInteger));
   for (const tier of tiers) {
-    // Tiers 5 and 6 open together, when Righthand Shutup opens; tier 7 (Old Government Rd) opens with tier 4, when Whit Roy opens.
-    const key = tier === 7 ? 4 : tier;
-    const target = course.findIndex(q => String(q.station) === String(key === 6 ? 5 : key));
+    // Tiers 5 and 6 open together, when Righthand Shutup opens.
+    const target = course.findIndex(q => String(q.station) === String(tier === 6 ? 5 : tier));
     let station = '';
     if (tier === 1) station = course[0] ? String(course[0].station) : '';
     else if (tier === 2) {
@@ -202,7 +201,7 @@ export function sweepLayer(c: any, V: any, access: string): string {
       station = waterhole ? String(waterhole.station) : '';
     } else {
       for (let i = target - 1; i >= 0; i--) {
-        if (String(course[i].station) !== String(key)) { station = String(course[i].station); break; }
+        if (String(course[i].station) !== String(tier)) { station = String(course[i].station); break; }
       }
     }
     let at: number | null = null;
@@ -216,6 +215,8 @@ export function sweepLayer(c: any, V: any, access: string): string {
     tierOpenings.set(tier, { station, at });
   }
   const openingFor = (code: string) => {
+    // 4A (Fresno Canyon Rd North) keeps opening with tier 5, when Righthand Shutup opens.
+    if (code === '4A' && tierOpenings.has(5)) return tierOpenings.get(5)!;
     const m = code.match(/^(\d+)[A-Z]+$/);
     const opening = m ? tierOpenings.get(Number(m[1])) : undefined;
     if (opening) return opening;
