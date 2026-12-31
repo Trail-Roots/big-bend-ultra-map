@@ -169,7 +169,7 @@ function cell(value: string | undefined): string {
   const v = value ?? '';
   return v.trim()
     ? '<td class="contact">' + esc(v) + '</td>'
-    : '<td class="contact blank"><span class="write-in"></span></td>';
+    : '<td class="contact blank"></td>';
 }
 
 function sectionHtml(section: Section, showColumns = true): string {
@@ -255,7 +255,6 @@ const rosterCss = `
     .swpage.vB.roster .write-section tbody td { border: .5pt solid #ccc; }
     .swpage.roster .assignment-text { min-width: 0; flex: 1; }
     .swpage.roster .pill { flex: none; font-size: 6.5pt; padding: 1.2pt 3pt; min-width: 20pt; line-height: 1.2; }
-    .swpage.roster .write-in { display: block; width: 100%; margin-top: 9pt; border-bottom: .5pt dotted #aaa; height: 1pt; }
     .swpage.vB.roster .foot { flex: none; margin-top: 6pt; padding: 4pt 0 0; font-size: 6.5pt; }
 `;
 
@@ -293,7 +292,7 @@ async function main() {
     '<div class="hdr-right"><span class="private">Private &mdash; park access only</span></div></header>' +
     '<div class="columns"><div class="column">' + left.map((section, i) => sectionHtml(section, i === 0)).join('') +
     '</div><div class="column">' + right.map((section, i) => sectionHtml(section, i === 0)).join('') + '</div></div>' +
-    '<footer class="foot"><span>Only people with a designated role who enter the park and need a vehicle pass. Dotted lines are for writing in.</span>' +
+    '<footer class="foot"><span>Only people with a designated role who enter the park and need a vehicle pass.</span>' +
     '<span>Barton Warnock Visitor Center &middot; FM 170</span></footer></main></body></html>';
 
   const browser = await chromium.launch();
