@@ -1258,3 +1258,12 @@ rect.map-daynight{fill-opacity:calc(var(--daynight-opacity) * var(--sky-weight,0
 @media screen and (min-width:1001px) and (max-width:1099px) {
   html:not(.sweepview):not(.cal-fs) body .sec-map .sheet > .pg1 .calbox#pb-cal .vw .vw-cal .cv { flex:1 1 0%; height:0!important; min-height:0; max-height:100%!important; }
 }
+
+/* Hang aid-station timing dots in the left gutter so all timing text starts at the section's left edge. */
+@media screen {
+  ul.st-cuts.st-timing .cutdot:not(:empty){margin-left:-.95em}
+}
+@media print {
+  .sec-stpages ul.st-cuts.st-timing .cutdot{margin-left:calc(-8pt - .15em)}
+}
+.st-timing-sec .st-opens .stc-dot{margin-left:-.95em}
