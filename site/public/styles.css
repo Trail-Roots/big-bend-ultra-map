@@ -1141,19 +1141,50 @@ svg.mainmap g.fj-pin.fj-flash circle:first-child{animation:fjflash 1.2s ease-out
 @keyframes fjflash{0%{r:8;opacity:1}100%{r:34;opacity:0}}
 @media print{.fj-tip,svg.mainmap g.fj-pin{display:none}}
 
-/* Embedded inline lists: normal wheel and touch scrolling move the host page natively, including on reversal. */
+/* Screen lists render all content at its natural height. Full-screen calendar keeps its own scrolling. */
 @media screen {
-  html.embed:not(.hostfull):not(.cal-fs) #pb-cal .cv-scroll,
-  html.embed:not(.hostfull) #pb-prof .flow-segments { overflow-y: hidden !important; }
-  .embed-list-step { position: absolute; z-index: 6; width: 24px; height: 24px; padding: 2px; border: 1px solid #d0d0d0; border-radius: 50%; background: rgba(255,255,255,.94); color: #555; cursor: pointer; display: inline-flex; align-items: center; justify-content: center; }
-  .embed-list-step[hidden] { display: none !important; }
-  .embed-list-step svg { width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
-  .embed-list-step.up { top: 2px; left: 2px; }
-  .embed-list-step.flow.up { top: auto; bottom: 2px; left: 2px; }
-  .embed-list-step.down { bottom: 2px; left: 30px; }
-  .embed-list-step:hover, .embed-list-step:focus-visible { color: #111; border-color: #555; }
+  html:not(.cal-fs) body .sec-map .calbox#pb-cal { overflow: visible; }
+  html:not(.cal-fs) body .sec-map .calbox#pb-cal .cv-list,
+  html:not(.cal-fs) body .sec-map .calbox#pb-cal .cv-scroll {
+    flex: 1 0 auto;
+    min-height: auto;
+    height: auto;
+    max-height: none;
+    overflow: visible;
+  }
+  html:not(.cal-fs) body .sec-map .calbox#pb-cal .cv {
+    min-height: 0;
+    max-height: none;
+    overflow: visible;
+  }
+  html body .sec-map .pg1.pg1 .calbox#pb-cal .cv-fsph { flex: none; }
+
+  html.sweepview body .sec-map .profilebox#pb-prof {
+    height: auto;
+    max-height: none;
+    overflow: visible;
+  }
+  html.sweepview body .sec-map .profilebox#pb-prof > svg.profile {
+    position: absolute;
+    inset: 0 auto auto 0;
+  }
+  html.sweepview body .sec-map .profilebox#pb-prof .flow-segments {
+    position: relative;
+    inset: auto;
+    width: 100%;
+    height: auto;
+    max-height: none;
+    overflow: visible;
+  }
 }
-@media print { .embed-list-step { display: none !important; } }
+@media screen and (min-width:1100px) {
+  html:not(.sweepview) body .sec-map .pg1 .calbox#pb-cal { display: flex; flex-direction: column; }
+  html:not(.sweepview) body .sec-map .pg1 .calbox#pb-cal .vw,
+  html:not(.sweepview) body .sec-map .pg1 .calbox#pb-cal .vw-pane.on,
+  html:not(.sweepview) body .sec-map .pg1 .calbox#pb-cal .vw-cal { flex: 1 0 auto; height: auto; min-height: auto; max-height: none; }
+  html:not(.sweepview):not(.cal-fs) body .sec-map .pg1 .calbox#pb-cal .cv,
+  html:not(.sweepview):not(.cal-fs) body .sec-map .pg1 .calbox#pb-cal .vw-cal .cv { flex: 1 0 auto; height: auto; min-height: auto; max-height: none; }
+}
 
 /* Flow profile: enlarged 20K detail and pinned segment tooltip. */
 @media screen{html.sweepview #pb-prof > svg.profile g.flowprof .f20k-inset,html.sweepview #pb-prof > svg.profile g.flowprof .fseglab,html.sweepview #pb-prof > svg.profile g.flowprof .f20klab{pointer-events:all;cursor:pointer}}

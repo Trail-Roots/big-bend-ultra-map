@@ -75,7 +75,30 @@ export function render(c: Ctx) {
   flowCal.t = originalTop;
   const topOf = (q: typeof flowProf) => pct(q).match(/top:([^;}]+)/)![1];
   const flowOrderCss = '@media screen and (min-width:1100px){html.sweepview #pb-cal{top:' + topOf(flowCal) + '}html.sweepview #pb-prof{top:' + topOf(flowProf) + '}}';
-  return `<style>${css}${flowOrderCss}</style>
+
+  // Screen: keep the original desktop positions, independent of the sheet's growing height.
+  // The lower right-hand panel is in normal flow and grows with its content.
+  const vertical = (n: number) => (n * LETTER.w / LETTER.h).toFixed(4) + 'cqw';
+  const geom = (q: typeof flowProf) => {
+    const s = pct(q);
+    const get = (k: string) => parseFloat(s.match(new RegExp(k + ':(-?[0-9.]+)%'))![1]);
+    return { left: get('left'), top: get('top'), width: get('width'), height: get('height') };
+  };
+  const D = 'html body .sec-map .pg1 ';
+  const fixed = (q: typeof flowProf) => '{top:' + vertical(geom(q).top) + ';height:' + vertical(geom(q).height) + '}';
+  const growing = (q: typeof flowProf) => {
+    const g = geom(q);
+    return '{position:relative;left:auto;top:auto;margin:' + vertical(g.top) + ' 0 ' + vertical(Math.max(0, 100 - g.top - g.height)) + ' ' + g.left + '%;height:auto;min-height:' + vertical(g.height) + ';max-height:none;overflow:visible}';
+  };
+  const calBox = p1s.find(([id]) => id === 'pb-cal')![1];
+  const fullListCss = '@media screen and (min-width:1100px){'
+    + D.replace(/ $/, '') + '{display:flow-root;aspect-ratio:auto;height:auto}'
+    + p1s.map(([id, q]) => D + '#' + id + fixed(q)).join('')
+    + 'html:not(.sweepview) body .sec-map .pg1 #pb-cal' + growing(calBox)
+    + 'html.sweepview body .sec-map .pg1 #pb-cal{top:' + vertical(geom(flowCal).top) + '}'
+    + 'html.sweepview body .sec-map .pg1 #pb-prof' + growing(flowProf)
+    + '}';
+  return `<style>${css}${flowOrderCss}${fullListCss}</style>
 
 <div class="sheet">
   <div class="pg1">

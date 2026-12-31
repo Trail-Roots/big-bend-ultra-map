@@ -486,10 +486,16 @@ function setSweepView(on: boolean) {
   syncNavToggles();
 }
 function exitFlowForOverview() {
-  if (document.documentElement.classList.contains('sweepview')) {
-    setSweepView(false);
-    setRaceView('cal');
+  if (document.documentElement.classList.contains('sweepview')) setSweepView(false);
+  setRaceView('cal');
+  for (const kind of ['race', 'cat']) {
+    const selected = [...document.querySelectorAll<HTMLInputElement>('input[data-' + kind + ']')].filter((i) => i.checked);
+    if (!selected.length) continue;
+    selected.forEach((i) => { i.checked = false; });
+    const all = document.querySelector<HTMLInputElement>('input[data-' + kind + '-all]');
+    if (all) { all.checked = true; all.dispatchEvent(new Event('change', { bubbles: true })); }
   }
+  document.querySelectorAll<SVGSVGElement>('svg.mainmap').forEach((svg) => zoomToBox(svg, null));
   syncNavToggles();
 }
 /** Scroll only as far as needed to bring the whole main map into view (never further down to the flow chart). */
@@ -932,7 +938,7 @@ if (document.documentElement.classList.contains('embed') && parent !== window) {
   const fromHash = () => { const h = decodeURIComponent(location.hash); let m;
     if (h === '#drop-bags') goDropBags();
     else if (h === '#overview') { exitFlowForOverview(); markSitenav('#overview'); scrollToOverview(); }
-    else if (h === '#calendar' || h === '#flow') { setRaceView(h === '#flow' ? 'tl' : 'cal'); setSweepView(h === '#flow'); markSitenav(h); if (h === '#flow') scrollToFitMainMap(); else { const box = document.getElementById('pb-cal'); if (box) scrollToTarget(box); } }
+    else if (h === '#calendar' || h === '#flow') { setRaceView(h === '#flow' ? 'tl' : 'cal'); setSweepView(h === '#flow'); markSitenav(h); scrollToFitMainMap(); }
     else if (h === '#distances' || h === '#stations') { setSweepView(false); const el = document.getElementById(h.slice(1)); if (el) { markSitenav(h); scrollToTarget(el); } }
     else if (h === '#venue-map') { setSweepView(false); markSitenav(h); document.dispatchEvent(new Event('bbu-open-plan')); }
     else if (!h || h === '#') { markSitenav('#overview'); }
@@ -1051,81 +1057,6 @@ if (document.documentElement.classList.contains('embed') && parent !== window) {
     sc.addEventListener('scroll', hide, { passive: true }); addEventListener('scroll', hide, { passive: true }); document.addEventListener('click', hide);
     addEventListener('keydown', (k: KeyboardEvent) => { if (k.key === 'Escape') hide(); });
   } }
-// ---- embed: inline lists scroll the host page natively; only deliberate list controls scroll their contents ----
-if (inEmbed) {
-  const root = document.documentElement;
-  const inline = (el: HTMLElement) => !hostFull && !root.classList.contains('hostfull') &&
-    !(el.matches('.cv-scroll') && root.classList.contains('cal-fs')) && !el.closest('dialog');
-  const lists = [...document.querySelectorAll<HTMLElement>('#pb-cal .cv-scroll, #pb-prof .flow-segments')];
-  const listOf = (t: EventTarget | null): HTMLElement | null => {
-    const el = t instanceof Element ? t.closest<HTMLElement>('#pb-cal .cv-scroll, #pb-prof .flow-segments') : null;
-    return el && inline(el) ? el : null;
-  };
-  for (const el of lists) {
-    el.addEventListener('wheel', (e: WheelEvent) => {
-      const el = listOf(e.target);
-      if (!el || !e.shiftKey || e.ctrlKey || e.metaKey) return;
-      const d = Math.abs(e.deltaY) >= Math.abs(e.deltaX) ? e.deltaY : e.deltaX;
-      if (!d) return;
-      e.preventDefault();
-      el.scrollTop += d * (e.deltaMode === 1 ? 16 : e.deltaMode === 2 ? el.clientHeight : 1);
-    }, { passive: false });
-    if (!el.hasAttribute('tabindex')) el.tabIndex = 0;
-    el.addEventListener('keydown', (e: KeyboardEvent) => {
-      if (e.target !== el || !inline(el) || e.ctrlKey || e.metaKey || e.altKey) return;
-      const max = el.scrollHeight - el.clientHeight;
-      let next: number;
-      if (e.key === 'ArrowDown') next = el.scrollTop + 40;
-      else if (e.key === 'ArrowUp') next = el.scrollTop - 40;
-      else if (e.key === 'PageDown') next = el.scrollTop + el.clientHeight * .8;
-      else if (e.key === 'PageUp') next = el.scrollTop - el.clientHeight * .8;
-      else if (e.key === 'Home') next = 0;
-      else if (e.key === 'End') next = max;
-      else return;
-      next = Math.max(0, Math.min(max, next));
-      if (Math.abs(next - el.scrollTop) < 1) return;
-      e.preventDefault();
-      el.scrollTop = next;
-    });
-
-    const container = el.matches('.cv-scroll') ? el.closest<HTMLElement>('.cv-list') : el.parentElement;
-    if (!container) continue;
-    const isCal = el.matches('.cv-scroll');
-    const controls: { button: HTMLButtonElement; dir: number }[] = [];
-    for (const dir of isCal ? [-1] : [-1, 1]) {
-      const button = document.createElement('button');
-      button.type = 'button';
-      button.className = 'embed-list-step ' + (dir < 0 ? 'up' : 'down') + (isCal ? ' calendar' : ' flow');
-      const name = isCal ? 'calendar events' : 'sweep segments';
-      button.setAttribute('aria-label', (dir < 0 ? 'Previous ' : 'More ') + name);
-      button.title = (dir < 0 ? 'Previous ' : 'More ') + name;
-      button.innerHTML = dir < 0
-        ? '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 15 6-6 6 6"/></svg>'
-        : '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg>';
-      button.hidden = true;
-      button.addEventListener('click', () => {
-        el.scrollBy({ top: dir * Math.max(60, el.clientHeight * .7), behavior: 'instant' });
-      });
-      container.appendChild(button);
-      controls.push({ button, dir });
-    }
-    const sync = () => {
-      const max = el.scrollHeight - el.clientHeight;
-      const visible = inline(el) && el.clientHeight > 0 && max > 2 && (isCal || root.classList.contains('sweepview'));
-      for (const { button, dir } of controls) {
-        const hide = !visible || (dir < 0 ? el.scrollTop <= 2 : el.scrollTop >= max - 2);
-        if (button.hidden !== hide) button.hidden = hide;
-      }
-    };
-    el.addEventListener('scroll', sync, { passive: true });
-    new ResizeObserver(sync).observe(el);
-    new MutationObserver(sync).observe(el, { childList: true, subtree: true });
-    new MutationObserver(() => requestAnimationFrame(sync)).observe(root, { attributes: true, attributeFilter: ['class'] });
-    addEventListener('resize', sync);
-    sync();
-  }
-}
-
 // ---- top nav: Distances / Aid stations scroll to those sections; Race calendar / Flow switch the views box and scroll to it ----
 { const nav = document.querySelector<HTMLElement>('.topnav');
   const navToggles = nav?.querySelector<HTMLElement>('.navtoggles');
@@ -1181,7 +1112,7 @@ if (inEmbed) {
         e.preventDefault();
         if (href === '#calendar' || href === '#flow') {
           const flow = document.documentElement.classList.contains('sweepview');
-          if ((href === '#flow') === flow) return;
+          if ((href === '#flow') === flow && href !== '#calendar') return;
           setRaceView(href === '#flow' ? 'tl' : 'cal'); setSweepView(href === '#flow');
         }
         else setSweepView(false);
@@ -1190,7 +1121,7 @@ if (inEmbed) {
         holdNav = href;
         markSitenav(href);
         history.replaceState(null, '', href);
-        if (href === '#flow') scrollToFitMainMap(); else if (el) scrollToTarget(el);
+        if (href === '#flow' || href === '#calendar') scrollToFitMainMap(); else if (el) scrollToTarget(el);
       }
     });
     const box = document.getElementById('pb-cal'), dist = document.getElementById('distances'), st = document.getElementById('stations');
