@@ -249,7 +249,8 @@ const rosterCss = `
     .swpage.roster .badge-holder { flex: 0 0 23pt; display: inline-flex; align-items: center; justify-content: center; }
     .swpage.roster svg.station-badge { display: block; width: 23pt; height: 23pt; margin: -3pt 0; overflow: visible; }
     .swpage.roster svg .stnum { fill: #fff; font-weight: 700; }
-    .swpage.roster .columns .column:last-child { gap: 5pt; }
+    .swpage.roster .columns .column:last-child { gap: 4pt; }
+    .swpage.vB.roster .columns .column:last-child tbody td { height: 19pt; padding-top: 1.5pt; padding-bottom: 1.5pt; }
     .swpage.roster .columns .column:last-child h2 { padding-top: 2pt; padding-bottom: 2pt; }
     .swpage.vB.roster .write-section tbody td { border: .5pt solid #ccc; }
     .swpage.roster .assignment-text { min-width: 0; flex: 1; }
