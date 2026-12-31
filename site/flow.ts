@@ -200,7 +200,7 @@ export function applyFlowView(on: boolean) {
 // Flow elevation profile: click or tap a segment-transition point to locate it on the main map and offer its Google Maps link.
 {
   const prof = document.querySelector<SVGSVGElement>('svg.profile');
-  const FP = JSON.parse(document.getElementById('flowprofdata')?.textContent || 'null') as null | { junctions: { name: string; mile: number; url: string; before: string; after: string; mapMile?: number }[]; passes: [string, number, number][]; segs: Record<string, { name: string; miles: number; sweep: string; color: string; labelInk: string; trail: string; start: { url: string; name: string }; end: { url: string; name: string } }>; hoverBranches: { pts: number[][]; code: string }[]; b2: { split: number } | null };
+  const FP = JSON.parse(document.getElementById('flowprofdata')?.textContent || 'null') as null | { junctions: { name: string; mile: number; url: string; before: string; after: string; mapMile?: number }[]; passes: [string, number, number][]; segs: Record<string, { name: string; miles: number; sweep: string; color: string; labelInk: string; trail: string; pathPattern: string; start: { url: string; name: string }; end: { url: string; name: string } }>; hoverBranches: { pts: number[][]; code: string }[]; b2: { split: number } | null };
   const main = document.querySelector<SVGSVGElement>('svg.mainmap');
   if (prof && FP && main) {
     const NS = 'http://www.w3.org/2000/svg';
@@ -307,7 +307,12 @@ export function applyFlowView(on: boolean) {
         title.append(badge, name);
         const details = document.createElement('div');
         details.className = 'fp-details';
-        details.textContent = sg.miles.toFixed(2) + ' mi · ' + sg.trail + ' · Sweep ' + sg.sweep;
+        const pathType = document.createElement('span');
+        pathType.className = 'fp-path-type';
+        pathType.style.whiteSpace = 'nowrap';
+        pathType.innerHTML = sg.pathPattern;
+        pathType.append(document.createTextNode(sg.trail));
+        details.append(document.createTextNode(sg.miles.toFixed(2) + ' mi · '), pathType, document.createTextNode(' · Sweep ' + sg.sweep));
         const links = document.createElement('div'); links.className = 'fp-links';
         (['start', 'end'] as const).forEach(side => {
           const a = document.createElement('a');

@@ -1,6 +1,7 @@
 // Volunteer Sweep Segments page (approved Dec 30, 2026): PDF-only page printed right before the regional map.
 
 import fs from 'node:fs';
+import { mainPathLegend, segmentPathPattern } from './mainmap';
 import path from 'node:path';
 import { applyCanonicalPoints, googleMapsUrl } from '../../scripts/lib/canonical-points';
 import { STATION_TPL, POI_TPL, poiNotes } from './labels';
@@ -418,22 +419,12 @@ const tableLink=(f:any,side:'from'|'to')=>{
  if(!loc)throw new Error('Missing endpoint '+f.properties.code+' '+side);
  return '<a class="maplink" href="'+mapsUrl(loc.coordinates).replaceAll('&','&amp;')+'" data-endpoint="'+f.properties.code+':'+side+'">'+esc(f.properties[side])+'</a>';
 };
-const PATH_LABELS: Record<string, string> = {
-  foot_bike: 'Foot + bike',
-  foot: 'Foot only',
-  unpaved: 'Unpaved road',
-  '4x4': '4x4'
-};
+const mainLabels = mainPathLegend();
+const PATH_LABELS: Record<string, string> = Object.fromEntries(
+  ['foot_bike', 'foot', 'unpaved', '4x4'].map(k => [k, mainLabels[k].label])
+);
 function pathLabel(p: any): string {
-  const miles = new Map<string, number>();
-  for (const run of p.runs as {cls: string; miles: number}[]) {
-    if (!Object.hasOwn(PATH_LABELS, run.cls)) throw new Error('Unknown path type: ' + run.cls);
-    miles.set(run.cls, (miles.get(run.cls) ?? 0) + run.miles);
-  }
-  // Show only the path type covering the most mileage.
-  const ordered = [...miles.entries()].sort((a, b) => b[1] - a[1]);
-  if (!ordered.length) throw new Error('No path types for segment ' + p.code);
-  return PATH_LABELS[ordered[0][0]];
+  return segmentPathPattern(p).label;
 }
 
 // Build legend table rows
@@ -448,7 +439,7 @@ const rowsHtml = segs.map((f: any, idx: number) => {
       <div class="ep">${tableLink(f, 'from')} &rarr; ${tableLink(f, 'to')}</div>
     </td>
     <td class="c-mi">${p.miles.toFixed(2)}</td>
-    <td class="c-type">${esc(pathLabel(p))}</td>
+    <td class="c-type">${segmentPathPattern(p).svg}${esc(pathLabel(p))}</td>
     <td class="c-time">${esc(p.sweep)}</td>
   </tr>`;
 }).join('\n');
@@ -548,6 +539,7 @@ const css = `  .swpage, .swpage *{ box-sizing: border-box; margin: 0; padding: 0
   .swpage .patkey{ margin-top: 2pt; }
   .swpage .pk{ display: inline-flex; align-items: center; gap: 2pt; margin-right: 6pt; }
   .swpage .pk svg{ display: inline-block; vertical-align: middle; }
+.swpage td.c-type svg.path-pattern{ display: inline-block; }
 .swpage.vB tbody td{ padding: 3.2pt 2.5pt; }
   .swpage.vB .sn{ font-size: 7.1pt; }
   .swpage.vB .ep{ font-size: 6.0pt; }

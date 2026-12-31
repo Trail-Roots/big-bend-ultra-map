@@ -1,6 +1,7 @@
 import { regionData } from './regional';
 import { sweepLayer } from './sweeplayer';
 import path from 'node:path';
+import fs from 'node:fs';
 import { applyCanonicalPoints } from '../../scripts/lib/canonical-points';
 import { northG, NORTH_INSET } from './north';
 import { stationLabel, poiLabel, areaLabel } from './labels';
@@ -137,6 +138,46 @@ function legend(c, W, H) {
     s += `<text x="${f1(x0 + 0.25 * w)}" y="${f1(y)}" font-size="21" dominant-baseline="central" fill="${col.ink}">${esc(txt)}</text>`;
   });
   return s + '</g>';
+}
+
+
+/** Each path type's exact label and swatch, taken from the main map legend. */
+let pathLegendCache: Record<string, { label: string; svg: string }> | null = null;
+export function mainPathLegend(): Record<string, { label: string; svg: string }> {
+  if (pathLegendCache) return pathLegendCache;
+  const dir = path.resolve(import.meta.dir, '../../content');
+  const read = (n: string) => JSON.parse(fs.readFileSync(path.join(dir, n), 'utf8'));
+  const c = { layout: read('layout.json'), colors: read('colors.json'), stations: read('stations.json') };
+  const fig = c.layout.views.main.fig;
+  const s = legend(c, fig[2] * SHEET.w, fig[3] * SHEET.h);
+  const keys = ['paved', 'unpaved', '4x4', 'foot_bike', 'foot'];
+  const out: Record<string, { label: string; svg: string }> = {};
+  const common = s.match(/<path d="M([\d.-]+),[\d.-]+h([\d.-]+)"/)!;
+  let start = s.indexOf('/>') + 2;
+  const texts = [...s.matchAll(/<text x="[^"]*" y="([^"]*)"[^>]*>(.*?)<\/text>/g)].slice(0, keys.length);
+  texts.forEach((m, i) => {
+    const body = s.slice(start, m.index);
+    const x = +common[1], w = +common[2], y = +m[1];
+    out[keys[i]] = {
+      label: m[2],
+      svg: '<svg class="path-pattern" xmlns="http://www.w3.org/2000/svg" width="28" height="8" viewBox="' + f1(x - 2) + ' ' + f1(y - 8) + ' ' + f1(w + 4) + ' 16" aria-hidden="true" focusable="false" style="display:inline-block;width:28px;height:8px;margin:0 3px 0 0;vertical-align:middle;flex:none;pointer-events:none;overflow:visible">' + body + '</svg>'
+    };
+    start = m.index! + m[0].length;
+  });
+  pathLegendCache = out;
+  return out;
+}
+
+/** The single designated path type of a segment, displayed with the main map legend's exact label. */
+export function segmentPathPattern(p: any): { key: string; label: string; svg: string } {
+  const aliases: Record<string, string> = {
+    'Paved': 'paved', 'Unpaved': 'unpaved', 'Unpaved road': 'unpaved', '4x4': '4x4', 'Foot + bike': 'foot_bike', 'Foot only': 'foot',
+    'paved': 'paved', 'unpaved': 'unpaved', 'foot_bike': 'foot_bike', 'foot': 'foot'
+  };
+  const key = aliases[p.pathType];
+  const entry = key ? mainPathLegend()[key] : undefined;
+  if (!entry) throw new Error('No designated path type for segment ' + p.code + ': ' + p.pathType);
+  return { key, ...entry };
 }
 
 /** on-course trail-type patterns (SSOT for the main map and the race / card maps): merged, smoothed chains per access class, no casing */

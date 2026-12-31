@@ -1,6 +1,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { esc, f1, lineD } from './util';
+import { segmentPathPattern } from './mainmap';
 import { hav } from '../../scripts/lib/geo';
 import { segmentEndpoint } from './flow-segments';
 import { readCanonicalPoints, googleMapsUrl } from '../../scripts/lib/canonical-points';
@@ -287,7 +288,7 @@ export function renderFlowProfile(c: any, mainSvg: string, profileSvg: string): 
   const canonical = readCanonicalPoints(root);
   for (const f of fc.features) {
     const p = f.properties, a = segmentEndpoint(f, 'from', canonical), b = segmentEndpoint(f, 'to', canonical);
-    segs[p.code] = { name: p.name, miles: p.miles, sweep: p.sweep, color: p.color, labelInk: p.labelInk, trail: [...new Set((p.runs as { cls: string }[]).map(r => ({ paved: 'Paved', unpaved: 'Unpaved', '4x4': '4x4', foot_bike: 'Foot + bike', foot: 'Foot only' } as Record<string, string>)[r.cls] ?? r.cls))].join(', '), start: { url: googleMapsUrl(a), name: p.from }, end: { url: googleMapsUrl(b), name: p.to } };
+    segs[p.code] = { name: p.name, miles: p.miles, sweep: p.sweep, color: p.color, labelInk: p.labelInk, trail: segmentPathPattern(p).label, pathPattern: segmentPathPattern(p).svg, start: { url: googleMapsUrl(a), name: p.from }, end: { url: googleMapsUrl(b), name: p.to } };
   }
   let lines = '';
 
