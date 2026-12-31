@@ -300,8 +300,9 @@ export function applyFlowView(on: boolean) {
       overlapping.delete(code);
       return { code, mile, x: p.x, y: p.y, overlapping: [...overlapping] };
     };
+    // The Volunteer profile always draws the original 100K course, regardless of race filters.
+    // Keep hover hit-testing on that same scale when a filter replaces the profile body.
     const hdProfile = JSON.parse(document.getElementById('hoverdata')?.textContent || '{}').profile;
-    prof.addEventListener('profilescale', e => { const d = (e as CustomEvent).detail; hdProfile.x = d.x; });
     let renderedCode: string | null = null;
     const isSegmentTip = () => !!tip.querySelector('.fp-segment');
     const renderSegment = (hit: Hit) => {

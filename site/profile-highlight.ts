@@ -5,7 +5,7 @@ const FP = JSON.parse(document.getElementById('flowprofdata')?.textContent || 'n
   junctions: { name: string }[];
   segs: Record<string, { color: string }>;
 };
-type Active = { kind: 'segment' | 'station'; key: string; pinned: boolean };
+type Active = { kind: 'segment' | 'station'; key: string; pinned: boolean; overlapping?: string[] };
 let active: Active | null = null;
 let layer: SVGGElement | null = null;
 const flow = () => document.documentElement.classList.contains('sweepview') && matchMedia('screen').matches;
@@ -52,8 +52,13 @@ function relative(from: SVGGraphicsElement, to: SVGGraphicsElement): DOMMatrix |
 }
 const matrixString = (m: DOMMatrix) => 'matrix(' + [m.a, m.b, m.c, m.d, m.e, m.f].join(' ') + ')';
 
+function discardDetached() {
+  if (active && (!layer || !layer.isConnected)) clear();
+}
+
 export function highlightSegment(code: string, overlapping: string[] = []) {
   if (!main || !flow()) return;
+  discardDetached();
   const codes = [...new Set([code, ...overlapping])];
   const signature = codes.join(',');
   if (active?.kind === 'segment' && active.key === code && (layer?.getAttribute('data-highlight-segments') ?? code) === signature) return;
@@ -67,7 +72,7 @@ export function highlightSegment(code: string, overlapping: string[] = []) {
     return { code: c, paths };
   }).filter(g => g.paths.length);
   if (!groups.length) return;
-  active = { kind: 'segment', key: code, pinned: false };
+  active = { kind: 'segment', key: code, pinned: false, overlapping: [...overlapping] };
   const g = makeLayer(access, 'segment', code);
   if (codes.length > 1) g.setAttribute('data-highlight-segments', signature);
   for (const [extra, opacity] of [[18, .14], [10, .32]]) {
@@ -95,6 +100,7 @@ export function clearSegmentHighlight() {
 
 export function highlightStation(key: string | null, pinned = false) {
   if (!main || !key || !matchMedia('screen').matches) return;
+  discardDetached();
   if (active?.kind === 'station' && active.key === key) {
     if (pinned) active.pinned = true;
     return;
@@ -235,7 +241,32 @@ if (prof && main) {
     const next = document.documentElement.classList.contains('sweepview');
     if (next !== mode) { mode = next; press = null; clear(); }
   }).observe(document.documentElement, { attributes: true, attributeFilter: ['class'] });
-  addEventListener('beforeprint', clear);
+  // Printing removes the highlight while the tooltip remains pinned and blocks hover updates.
+  // Restore that pinned highlight once the screen map is back, keeping the two states in sync.
+  let printRestore: Active | null = null;
+  addEventListener('beforeprint', () => {
+    const tip = document.querySelector<HTMLElement>('.fj-tip');
+    const pinnedTip = !!tip && !tip.hidden && (!!tip.dataset.pinned || !!tip.querySelector('.fj-name'));
+    if (active && (active.pinned || (active.kind === 'segment' && pinnedTip))) printRestore = { ...active };
+    clear();
+    press = null;
+  });
+  addEventListener('afterprint', () => {
+    const saved = printRestore;
+    printRestore = null;
+    if (!saved) return;
+    setTimeout(() => {
+      if (active) return;
+      const tip = document.querySelector<HTMLElement>('.fj-tip');
+      if (saved.kind === 'segment') {
+        if (tip && !tip.hidden && tip.dataset.pinned === saved.key) highlightSegment(saved.key, saved.overlapping ?? []);
+      } else if (tip && !tip.hidden && tip.querySelector('.fj-name')) {
+        highlightStation(saved.key, saved.pinned);
+      } else if (saved.pinned && document.querySelector('#stationbox[open]')) {
+        highlightStation(saved.key, true);
+      }
+    }, 0);
+  });
 }
 
 export function setJunctionHighlight(g: Element) { highlightJunction(g, true); }

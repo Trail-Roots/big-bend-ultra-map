@@ -87,9 +87,14 @@ if (hdEl && prof) {
   const { W, H } = HD.profile; let [x0, x1] = HD.profile.x, [y0, y1] = HD.profile.y;
   // race filter swaps the chart body (rescaled to the longest visible route): keep the hover's scale in step
   prof.addEventListener('profilescale', (e) => { const d = (e as CustomEvent).detail; [x0, x1] = d.x; [y0, y1] = d.y; });
-  const X = (m: number) => ((m - x0) / (x1 - x0)) * W, Y = (ft: number) => (1 - (ft - y0) / (y1 - y0)) * H;
   // Flow view shows only the 100K profile (coloured by sweep segment): its hover marks only the 100K.
   const flowProf = () => document.documentElement.classList.contains('sweepview') && matchMedia('screen').matches;
+  // The Volunteer lines stay on the original 100K scale even when a race filter changes the chart body.
+  const sx = () => flowProf() ? HD.profile.x : [x0, x1];
+  const sy = () => flowProf() ? HD.profile.y : [y0, y1];
+  const X = (m: number) => { const [a, b] = sx(); return ((m - a) / (b - a)) * W; };
+  const Y = (ft: number) => { const [a, b] = sy(); return (1 - (ft - a) / (b - a)) * H; };
+  const mileAt = (x: number) => { const [a, b] = sx(); return a + (x / W) * (b - a); };
   const profRaceOn = (k: string) => flowProf() ? k === '100K' : raceOn(k);
   const FP = JSON.parse(document.getElementById('flowprofdata')?.textContent || 'null') as null | { passes: [string, number, number][]; segs: Record<string, { name: string; miles: number; sweep: string; color: string }>; b2: null | { pts: number[][]; split: number }; hoverBranches?: { pts: number[][]; code: string }[]; junctions: any[] };
   const all = () => [...Object.values(mains), ...Object.values(minis)];
@@ -101,10 +106,10 @@ if (hdEl && prof) {
     // over a station marker: that station's cutoff time(s) and the overall pace they require, per visible race
     const pc0 = (ev.target as Element).closest?.('g.pcall') as SVGGElement | null;
     if (pc0) { const st = pc0.dataset.st!, mi = +pc0.dataset.mi!; const rows: Row[] = Object.entries(HD.courses).filter(([k]) => profRaceOn(k)).flatMap(([k, c]: [string, any]) => (c.cut as [number, number, string][]).filter(([m, , s2]) => s2 === st && Math.abs(m - mi) < 1.5).map(([m, mm]) => ({ b: `${k} cutoff ${fmt(HD.time.courses[k].start + mm)}`, l: `mi ${m.toFixed(1)} · ${pace(mm / m)}/mi`, c: c.color })));
-      if (rows.length) { show(x0 + (p.x / W) * (x1 - x0), p.y, rows); return; } }
+      if (rows.length) { show(mileAt(p.x), p.y, rows); return; } }
     flowHoverSeg = null;
     if (flowProf() && ev.target instanceof Element) flowHoverSeg = ev.target.closest('g.flowprof .f20k-inset')?.getAttribute('data-seg') ?? null;
-    show(flowHoverSeg && FP?.b2 ? FP.b2.split : x0 + (p.x / W) * (x1 - x0), p.y); // x decides the mile; every visible race marks its position
+    show(flowHoverSeg && FP?.b2 ? FP.b2.split : mileAt(p.x), p.y); // x decides the mile; every visible race marks its position
   };
   // average pace from the start needed to make the next cutoff at or beyond this mile
   const pace = (mpm: number) => { const s = Math.round(mpm * 60); return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`; };
@@ -501,7 +506,12 @@ if (hdEl && prof) {
   }); prof.addEventListener('pointerdown', (e) => { suspend(); clearTime(); move(e); });
   prof.addEventListener('pointerenter', () => { suspend(); clearTime(); });
   prof.addEventListener('pointerleave', (e) => { if (e.pointerType === 'mouse') { if (!(flowPinned && flowProf())) { hide(); resume(); } } });
-  prof.addEventListener('pointerup', (e) => { if (e.pointerType !== 'mouse') setTimeout(() => { if (!(flowPinned && flowProf())) { hide(); resume(); } }, 1500); });
+  let touchClear: ReturnType<typeof setTimeout> | undefined;
+  const cancelTouchClear = () => { if (touchClear !== undefined) { clearTimeout(touchClear); touchClear = undefined; } };
+  // A delayed touch cleanup must not erase a newer interaction on the profile.
+  prof.addEventListener('pointermove', cancelTouchClear);
+  prof.addEventListener('pointerdown', cancelTouchClear);
+  prof.addEventListener('pointerup', (e) => { cancelTouchClear(); if (e.pointerType !== 'mouse') touchClear = setTimeout(() => { touchClear = undefined; if (!(flowPinned && flowProf())) { hide(); resume(); } }, 1500); });
   // timeline: hover scrubs the clock; a click seeks playback to that time and plays on from there (starting it if paused).
   // After a click, hover stays out of the way until the pointer leaves the chart so the playback is visible.
   if (tl) {
