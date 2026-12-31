@@ -87,6 +87,10 @@ if (hdEl && prof) {
   // race filter swaps the chart body (rescaled to the longest visible route): keep the hover's scale in step
   prof.addEventListener('profilescale', (e) => { const d = (e as CustomEvent).detail; [x0, x1] = d.x; [y0, y1] = d.y; });
   const X = (m: number) => ((m - x0) / (x1 - x0)) * W, Y = (ft: number) => (1 - (ft - y0) / (y1 - y0)) * H;
+  // Flow view shows only the 100K profile (coloured by sweep segment): its hover marks only the 100K.
+  const flowProf = () => document.documentElement.classList.contains('sweepview') && matchMedia('screen').matches;
+  const profRaceOn = (k: string) => flowProf() ? k === '100K' : raceOn(k);
+  const FP = JSON.parse(document.getElementById('flowprofdata')?.textContent || 'null') as null | { passes: [string, number, number][]; segs: Record<string, { name: string; miles: number; sweep: string; color: string }>; b2: null | { pts: number[][]; split: number }; hoverBranches?: { pts: number[][]; code: string }[]; junctions: any[] };
   const all = () => [...Object.values(mains), ...Object.values(minis)];
   const glide = makeGlide(HD.courses, mains, minis, zoomOf); void all;
   const hide = () => { pg.style.display = 'none'; glide.clear(); };
@@ -95,19 +99,24 @@ if (hdEl && prof) {
     const p = new DOMPoint(ev.clientX, ev.clientY).matrixTransform(ctm.inverse());
     // over a station marker: that station's cutoff time(s) and the overall pace they require, per visible race
     const pc0 = (ev.target as Element).closest?.('g.pcall') as SVGGElement | null;
-    if (pc0) { const st = pc0.dataset.st!, mi = +pc0.dataset.mi!; const rows: Row[] = Object.entries(HD.courses).filter(([k]) => raceOn(k)).flatMap(([k, c]: [string, any]) => (c.cut as [number, number, string][]).filter(([m, , s2]) => s2 === st && Math.abs(m - mi) < 1.5).map(([m, mm]) => ({ b: `${k} cutoff ${fmt(HD.time.courses[k].start + mm)}`, l: `mi ${m.toFixed(1)} · ${pace(mm / m)}/mi`, c: c.color })));
+    if (pc0) { const st = pc0.dataset.st!, mi = +pc0.dataset.mi!; const rows: Row[] = Object.entries(HD.courses).filter(([k]) => profRaceOn(k)).flatMap(([k, c]: [string, any]) => (c.cut as [number, number, string][]).filter(([m, , s2]) => s2 === st && Math.abs(m - mi) < 1.5).map(([m, mm]) => ({ b: `${k} cutoff ${fmt(HD.time.courses[k].start + mm)}`, l: `mi ${m.toFixed(1)} · ${pace(mm / m)}/mi`, c: c.color })));
       if (rows.length) { show(x0 + (p.x / W) * (x1 - x0), p.y, rows); return; } }
-    show(x0 + (p.x / W) * (x1 - x0), p.y); // x decides the mile; every visible race marks its position
+    flowHoverSeg = null;
+    if (flowProf() && ev.target instanceof Element) flowHoverSeg = ev.target.closest('g.flowprof .f20k-inset')?.getAttribute('data-seg') ?? null;
+    show(flowHoverSeg && FP?.b2 ? FP.b2.split : x0 + (p.x / W) * (x1 - x0), p.y); // x decides the mile; every visible race marks its position
   };
   // average pace from the start needed to make the next cutoff at or beyond this mile
   const pace = (mpm: number) => { const s = Math.round(mpm * 60); return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`; };
   const cutPace = (c: any, mile: number) => { const n = (c.cut as [number, number][]).find(([m]) => m >= mile - 1e-6 && m > 0); return n ? ` · cutoff pace ${pace(n[1] / n[0])}/mi` : ''; };
   // distance to the next aid station (or finish) along that course
   const nextStop = (c: any, mile: number) => { const n = (c.stops as [number, string][]).find(([m]) => m > mile + 0.05); return n ? `${(n[0] - mile).toFixed(1)} mi to ${n[1]}` : 'at the finish'; }; void cutPace;
+  let flowPinned = false, flowHoverSeg: string | null = null;
+  prof.addEventListener('flowpin', e => { flowPinned = !!(e as CustomEvent).detail; if (flowPinned) hide(); });
   const show = (mile: number, py?: number, extra: Row[] = []) => {
+    if (flowPinned && flowProf()) return hide();
     if (mile < 0) return hide();
     // every course that reaches this mile gets a marker; shorter courses show nothing
-    const hits = Object.entries(HD.courses).filter(([k, c]) => mile <= c.dist && raceOn(k)).map(([k, c]) => ({ k, c, v: routeAt(c.s, mile) }));
+    const hits = Object.entries(HD.courses).filter(([k, c]) => mile <= c.dist && profRaceOn(k)).map(([k, c]) => ({ k, c, v: routeAt(c.s, mile) }));
     if (!hits.length) return hide();
     hits.sort((a, b) => b.c.dist - a.c.dist); // longest course first (100K on top)
     const px = X(mile); pg.style.display = ''; vline.setAttribute('x1', String(px)); vline.setAttribute('x2', String(px));
@@ -123,10 +132,18 @@ if (hdEl && prof) {
     lab.textContent = '';
     // condensed: one line per course: bib · mile · gain so far · pace needed for the next cutoff
     const rows: (Row & { bib?: string })[] = [...hits.map(({ c, v }) => ({ bib: (c as any).bib, b: `${v[0].toFixed(1)} mi`, l: nextStop(c, v[0]) })), ...extra];
-    const LH = 26, lx = BW + 6;
+    if (flowProf() && FP && !extra.length) {
+      let code: string | null = null;
+      if (flowHoverSeg) code = flowHoverSeg;
+      else if (FP.hoverBranches && py != null && FP.hoverBranches.some(br => br.pts.some(([bx, by], i, pts) => { if (!i) return false; const [ax, ay] = pts[i - 1]; const dx = bx - ax, dy = by - ay, l = dx * dx + dy * dy; let t = l ? ((px - ax) * dx + (py - ay) * dy) / l : 0; t = Math.max(0, Math.min(1, t)); if (Math.hypot(px - ax - t * dx, py - ay - t * dy) < 7) { code = br.code; return true; } return false; }))) { /* 20K divergence */ }
+      else { const ps = FP.passes.find((q, i) => mile >= q[1] && (mile < q[2] || i === FP.passes.length - 1)); code = ps ? ps[0] : null; }
+      const sg = code ? FP.segs[code] : null;
+      if (code && sg) rows.push({ b: code + ' ' + sg.name, l: sg.miles.toFixed(2) + ' mi · sweep ' + sg.sweep, c: sg.color });
+    }
+    const LH = 26, lx = flowProf() ? 0 : BW + 6; // Flow view: no race-distance badge, so no room reserved for it
     rich(lab as SVGTextElement, rows, LH, lx, undefined, 13);
     lab.setAttribute('text-anchor', 'start');
-    bibs.innerHTML = rows.filter((r) => r.bib).map((r, i) => `<g transform="translate(0 ${13 + i * LH - 7 - BH / 2})">${r.bib}</g>`).join('');
+    bibs.innerHTML = flowProf() ? '' : rows.filter((r) => r.bib).map((r, i) => `<g transform="translate(0 ${13 + i * LH - 7 - BH / 2})">${r.bib}</g>`).join('');
     const bb = (lab as SVGTextElement).getBBox(); bb.width += bb.x; bb.x = 0;
     box.setAttribute('x', String(bb.x - 5)); box.setAttribute('y', String(Math.min(bb.y, 13 - 7 - BH / 2) - 4)); box.setAttribute('width', String(bb.width + 10)); box.setAttribute('height', String(Math.max(bb.height, rows.length * LH) + 6));
     placeTip(prof, tipG, px, py ?? 20);

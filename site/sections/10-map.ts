@@ -10,6 +10,7 @@ import { TEMP_AVG } from '../lib/timeline';
 import { renderViews } from './20-timeline';
 import { renderFlowSweepStyles } from '../lib/sweeppage';
 import { renderFlowSegments } from '../lib/flow-segments';
+import { renderFlowProfile } from '../lib/flow-profile';
 // Print: page 1 = main map only; page 2 = header (course access notice) + elevation profile; page 3 = race-day calendar (portrait, full race day).
 // The timeline / heat map is its own section (20-timeline.ts). Screen paper view keeps map | header, elevation, calendar on one landscape sheet.
 // Panels keep their 36x24 in design-sheet geometry (inches) and each page is uniformly zoomed to fit the printable area.
@@ -25,6 +26,7 @@ function place(w: number, h: number, force?: 'portrait' | 'landscape') {
   return force ? (force === 'portrait' ? a : b) : a.z >= b.z ? a : b;
 }
 export function render(c: Ctx) {
+  const mainSvg = renderMain(c);
   const L = c.layout, hdr = L.header, st = L.strips;
   const stripBox = [st.rx, st.top - 5 * st.rh, st.w, 5 * st.rh];
   const evb = L.elev, evBox = [evb[0], evb[1] - 40 / SHEET.h, evb[2], evb[3] + 40 / SHEET.h];
@@ -66,14 +68,6 @@ export function render(c: Ctx) {
   const M = LETTER.margin, pct = (q: { l: number; t: number; w: number; h: number }) => `{left:${((M + P1.mx + q.l * P1.z) / LETTER.h * 100).toFixed(3)}%;top:${((M + P1.my + q.t * P1.z) / LETTER.w * 100).toFixed(3)}%;width:${(q.w * P1.z / LETTER.h * 100).toFixed(3)}%;height:${(q.h * P1.z / LETTER.w * 100).toFixed(3)}%}`;
   const css = pg('.sec-map #pb-main', 'pmain', mainIn.w, mainIn.h, PM) + pg('.sec-map .charts', 'pacc', w2, h2, P2) + `@media print{${q2.map(([id, q]) => `#${id}${id === 'pb-hdr' ? hdrCss(q) : px(q)}`).join('')}${wm('.sec-map #pb-main', PM)}${wm('.sec-map .charts', P2)}}`
     + trimCss + `@media screen and (min-width:1100px){${p1s.map(([id, q]) => `html #${id}${pct(q)}`).join('')}}`;
-  const flowProf = { ...p1s.find(([id]) => id === 'pb-prof')![1] };
-  const flowCal = { ...p1s.find(([id]) => id === 'pb-cal')![1] };
-  const originalTop = flowProf.t;
-  flowProf.t = flowCal.t + flowCal.h - flowProf.h;
-  flowCal.t = originalTop;
-  const topOf = (q: typeof flowProf) => pct(q).match(/top:([^;}]+)/)![1];
-  const flowOrderCss = '@media screen and (min-width:1100px){html.sweepview #pb-cal{top:' + topOf(flowCal) + '}html.sweepview #pb-prof{top:' + topOf(flowProf) + '}}';
-
   // Screen: keep the original desktop positions, independent of the sheet's growing height.
   // The lower right-hand panel is in normal flow and grows with its content.
   const vertical = (n: number) => (n * LETTER.w / LETTER.h).toFixed(4) + 'cqw';
@@ -93,21 +87,21 @@ export function render(c: Ctx) {
     + D.replace(/ $/, '') + '{display:flow-root;aspect-ratio:auto;height:auto}'
     + p1s.map(([id, q]) => D + '#' + id + fixed(q)).join('')
     + 'html:not(.sweepview) body .sec-map .pg1 #pb-cal' + growing(calBox)
-    + 'html.sweepview body .sec-map .pg1 #pb-cal{top:' + vertical(geom(flowCal).top) + '}'
-    + 'html.sweepview body .sec-map .pg1 #pb-prof' + growing(flowProf)
+    + 'html.sweepview body .sec-map .pg1 #pb-prof' + fixed(p1s.find(([id]) => id === 'pb-prof')![1])
+    + 'html.sweepview body .sec-map .pg1 #pb-cal' + growing(calBox)
     + '}';
-  return `<style>${css}${flowOrderCss}${fullListCss}</style>
+  return `<style>${css}${fullListCss}</style>
 
 <div class="sheet">
   <div class="pg1">
-  <section class="main" id="pb-main">${renderMain(c)}</section>
+  <section class="main" id="pb-main">${mainSvg}</section>
   <div class="charts">
     <header class="hdr" id="pb-hdr">
       <a class="logo" href="https://trailroots.com/big-bend-ultra" target="_blank" rel="noopener"><img src="logo_ink_crop.png" alt="Trail Roots Running – Big Bend Ultra"></a>
       <div class="titles"><h1>${esc(hdr[0].text)}</h1><p class="subtitle">${esc(hdr[1].text)}</p><!--regprint-->${CAL_PRINT_LINKS('overview')}</div>
       <div class="notice"><strong>${esc(notice[0])}</strong>${notice.slice(1).map(l => `<br>${/^\(\d/.test(l) ? `<span class="dist">${esc(l)}</span>` : esc(l)}`).join('')}</div>
     </header>
-    <div class="profilebox" id="pb-prof">${renderProfile(c).replace('<svg class="profile"', `<svg class="profile" data-trim="${TR}" data-h="${PH.toFixed(1)}"`)}${renderFlowSweepStyles()}${renderFlowSegments()}</div>
+    <div class="profilebox" id="pb-prof">${(() => { const prof = renderProfile(c).replace('<svg class="profile"', `<svg class="profile" data-trim="${TR}" data-h="${PH.toFixed(1)}"`); const fp = renderFlowProfile(c, mainSvg, prof); return prof.replace('</svg>', fp.svg + '</svg>') + `<script type="application/json" id="flowprofdata">${JSON.stringify(fp.data).replace(/</g, '\\u003c')}</script>`; })()}${renderFlowSweepStyles()}${renderFlowSegments()}</div>
   </div>
     <div class="calbox" id="pb-cal">${renderViews(c)}</div><script>/* hide already-ended calendar events before first paint (app.js repeats this every minute) */(function(){var n=(Date.now()-Date.UTC(2027,0,17,6,0))/6e4,c=0;document.querySelectorAll("#pb-cal .cv-scroll .cv-dgrp").forEach(function(g){var k=0;g.querySelectorAll(".cv-item").forEach(function(e){var on=+e.dataset.b>=n;e.hidden=!on;if(on)k++});g.hidden=!k;c+=k});var em=document.querySelector("#pb-cal .cv-empty");if(em)em.hidden=c>0})()</script>
   </div>

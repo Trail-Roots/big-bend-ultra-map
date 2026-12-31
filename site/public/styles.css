@@ -448,6 +448,20 @@ table.st-timing tr.cutv{display:table-row;margin:0}table.st-timing th,table.st-t
 @media screen and (min-width:1100px){html body .sec-timeline > .doc.tlpage{width:11in!important;min-height:0!important;max-width:calc(calc(var(--host-vw, 1vw) * 100) - 48px)!important}}
 @page ptl{size:letter landscape;margin:.28in}
 @media print{html body .sec-timeline .tlpage{page:ptl;width:10.44in;height:7.94in;overflow:hidden}.tl-toggle{display:none!important}.tlbox svg.timeline{width:100%;height:auto;max-height:7.1in}}
+/* PDF Flow page: segment elevation profile above the runner flow chart. */
+@media print{
+  html body .sec-timeline .tl-flowprof{width:6.6in;margin:.04in auto .06in}
+  html body .sec-timeline .tl-flowprof svg.profile{display:block;width:100%;height:auto}
+  html body .sec-timeline .tl-flowprof svg.profile g.pbody > path.ln.prof,
+  html body .sec-timeline .tl-flowprof svg.profile g.pbody > .plegend,
+  html body .sec-timeline .tl-flowprof svg.profile g.pbody > .plgbg,
+  html body .sec-timeline .tl-flowprof svg.profile > g.flowprof > path.fseg,
+  html body .sec-timeline .tl-flowprof svg.profile > g.flowprof > g.f20k,
+  html body .sec-timeline .tl-flowprof svg.profile .fp-other{display:none}
+  html body .sec-timeline .tl-flowprof svg.profile > g.flowprof{display:inline}
+  html body .sec-timeline .tl-flowprof svg.profile g.pbody > .fseg-copy{display:inline}
+  html body .sec-timeline .tlpage .tlbox svg.timeline{width:auto;height:3.55in;max-height:3.55in;margin:0 auto}
+}
 /* print: page 1 = map only, page 2 = header + elevation (.charts), page 3 = calendar; boxes sized / zoomed by sections/10-map.ts */
 @media print{html body .sec-map .pg1{display:block;position:static;width:auto;height:auto;zoom:1;margin:0!important}html body .sec-map .pg1 .main{position:relative;overflow:visible;break-after:page}html body .sec-map .pg1 .charts{display:block;position:relative;break-before:page}}
 /* calendar: no clipped event text (blocks wrap; app.ts steps narrow blocks down: time hidden → smaller type → taller block) */
@@ -1041,8 +1055,13 @@ svg.mainmap .swbadge[data-state="closed"] .sweep-closed,svg.mainmap .swbadge[dat
 /* Flow view: runner charts above the segment list. Keep the elevation chart laid out to preserve the panel footprint. */
 #pb-prof .flow-segments{display:none}
 @media screen{
-  html.sweepview #pb-prof > svg.profile{visibility:hidden}
-  html.sweepview #pb-prof .flow-segments{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));align-items:start;gap:12px;position:absolute;inset:0;box-sizing:border-box;overflow-x:hidden;overflow-y:auto;overscroll-behavior:auto;background:#fff;font-family:"DejaVu Sans",system-ui,sans-serif;color:#222}
+  /* Flow view shows the segment-coloured 100K elevation profile in place of the segment list. */
+  html.sweepview #pb-prof > svg.profile g.pbody > path.ln.prof,
+  html.sweepview #pb-prof > svg.profile g.pbody > .plegend,
+  html.sweepview #pb-prof > svg.profile g.pbody > .plgbg,
+  html.sweepview #pb-prof > svg.profile > g.flowprof > path.fseg,
+  html.sweepview #pb-prof > svg.profile > g.flowprof > g.f20k{display:none}
+  html.sweepview #pb-prof .flow-segments{display:none !important;grid-template-columns:repeat(2,minmax(0,1fr));align-items:start;gap:12px;position:absolute;inset:0;box-sizing:border-box;overflow-x:hidden;overflow-y:auto;overscroll-behavior:auto;background:#fff;font-family:"DejaVu Sans",system-ui,sans-serif;color:#222}
   #pb-prof .flow-segments *{box-sizing:border-box;margin:0}
   #pb-prof .flow-segments table{width:100%;min-width:0;max-width:100%;table-layout:fixed}
   #pb-prof .flow-segments col{padding:0}
@@ -1055,14 +1074,6 @@ svg.mainmap .swbadge[data-state="closed"] .sweep-closed,svg.mainmap .swbadge[dat
 }
 @media screen and (max-width:560px){
   html.sweepview #pb-prof .flow-segments{grid-template-columns:minmax(0,1fr)}
-}
-@media screen and (max-width:1000px){
-  html.sweepview .sheet #pb-cal{order:1}
-  html.sweepview .sheet #pb-prof{order:2}
-}
-@media screen and (min-width:1001px) and (max-width:1099px){
-  html.sweepview .sheet #pb-cal{grid-column:2;grid-row:3}
-  html.sweepview .sheet #pb-prof{grid-column:2;grid-row:4}
 }
 
 /* Calendar and Flow view toggles. */
@@ -1117,6 +1128,24 @@ svg.mainmap .swbadge[data-state="closed"] .sweep-closed,svg.mainmap .swbadge[dat
 @media screen and (min-width:740px) and (max-width:859px){
  html body .topnav{column-gap:6px}
 }
+/* Flow elevation profile (preview): hidden outside Flow view and in print; segment labels use the chart font. */
+svg.profile > g.flowprof{display:none}
+@media screen{html.sweepview #pb-prof > svg.profile > g.flowprof{display:inline}}
+svg.profile g.flowprof text{font-family:"DejaVu Sans",system-ui,sans-serif}
+svg.profile g.flowprof{pointer-events:none}
+svg.profile g.pbody > .fseg-copy{display:none}
+@media screen{html.sweepview #pb-prof > svg.profile g.pbody > .fseg-copy{display:inline}}
+/* Flow elevation profile (preview v2): only 100K station markers; clickable segment-transition points. */
+@media screen{html.sweepview #pb-prof svg.profile .fp-other{display:none}}
+svg.profile g.flowprof g.fj{pointer-events:all;cursor:pointer;outline:none}
+svg.profile g.flowprof g.fj circle.fj-hit{pointer-events:all}
+.fj-tip{position:fixed;z-index:1001;background:#fff;color:#222;border:1px solid #bbb;border-radius:4px;padding:5px 8px;font:12px/1.35 "DejaVu Sans",system-ui,sans-serif;box-shadow:0 1px 4px rgba(0,0,0,.15);max-width:calc(100vw - 12px)}
+.fj-tip[hidden]{display:none}
+.fj-tip .fj-name{font-weight:700}
+.fj-tip a.fj-link{display:inline-flex;align-items:center;gap:4px;white-space:nowrap;color:#1a4f8b;text-decoration:underline}
+svg.mainmap g.fj-pin.fj-flash circle:first-child{animation:fjflash 1.2s ease-out 2}
+@keyframes fjflash{0%{r:8;opacity:1}100%{r:34;opacity:0}}
+@media print{.fj-tip,svg.mainmap g.fj-pin{display:none}}
 
 /* Screen lists render all content at its natural height. Full-screen calendar keeps its own scrolling. */
 @media screen {
@@ -1162,3 +1191,12 @@ svg.mainmap .swbadge[data-state="closed"] .sweep-closed,svg.mainmap .swbadge[dat
   html:not(.sweepview):not(.cal-fs) body .sec-map .pg1 .calbox#pb-cal .cv,
   html:not(.sweepview):not(.cal-fs) body .sec-map .pg1 .calbox#pb-cal .vw-cal .cv { flex: 1 0 auto; height: auto; min-height: auto; max-height: none; }
 }
+
+/* Flow view below the desktop sheet: the segment profile is in normal flow so its slot keeps the profile height. */
+@media screen and (max-width:1099px){html.sweepview body .sec-map .profilebox#pb-prof > svg.profile{position:static;inset:auto}}
+/* Flow profile: pinned segment tooltip. */
+@media screen{html.sweepview #pb-prof > svg.profile g.flowprof .fseglab,html.sweepview #pb-prof > svg.profile g.flowprof .f20klab{pointer-events:all;cursor:pointer}}
+.fj-tip[data-pinned]{box-sizing:border-box;line-height:1.45;overflow-wrap:anywhere}
+.fj-tip .fp-links{display:flex;gap:16px;margin-top:3px}
+.fj-tip .fp-links a.fj-link{padding:2px 0}
+@media(pointer:coarse){.fj-tip .fp-links a.fj-link{padding:6px 4px}}
