@@ -128,7 +128,7 @@ export function applyFlowView(on: boolean) {
 // Match each tier spacer to half the height of an adjacent segment row.
 {
   const updateTierGaps = () => {
-    document.querySelectorAll<HTMLElement>('#pb-prof .flow-segments .tier-gap').forEach(gap => {
+    document.querySelectorAll<HTMLElement>('#pb-cal .flow-segments .tier-gap').forEach(gap => {
       if (getComputedStyle(gap).display === 'none') return;
       let row = gap.nextElementSibling as HTMLElement | null;
       if (!row || row.classList.contains('tier-gap')) row = gap.previousElementSibling as HTMLElement | null;
@@ -311,7 +311,7 @@ export function applyFlowView(on: boolean) {
       tip.hidden = false;
       anchor = { x: p.x, y: p.y };
       positionSegment();
-      prof.dispatchEvent(new CustomEvent('flowpin', { detail: true }));
+      prof.dispatchEvent(new CustomEvent('flowpin', { detail: { mile: shownMile } }));
     };
     const open = (g: SVGGElement) => {
       const j = FP.junctions[+g.dataset.j!];
