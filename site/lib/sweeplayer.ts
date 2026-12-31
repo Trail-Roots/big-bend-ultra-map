@@ -43,8 +43,8 @@ function nearest(lines: SegLine[]) {
 
 const BADGE_POS: Record<string, { t: number; dx: number; dy: number; leader?: boolean }> = {
   '1A': { t: 0.48, dx: 18,  dy: -6,  leader: true },
-  '2A': { t: 0.62, dx: 36.5,  dy: -30.6,  leader: true },
-  '3A': { t: 0.50, dx: -28, dy: -5,  leader: true },
+  '2B': { t: 0.62, dx: 36.5,  dy: -30.6,  leader: true },
+  '2A': { t: 0.50, dx: -28, dy: -5,  leader: true },
   '4A': { t: 0.233418, dx: 34.7,  dy: -20.3,  leader: true },
   '4B': { t: 0.50, dx: 0,   dy: -23, leader: true },
   '4C': { t: 0.50, dx: -25, dy: 0,   leader: true },
@@ -55,8 +55,8 @@ const BADGE_POS: Record<string, { t: number; dx: number; dy: number; leader?: bo
   '5D': { t: 0.50, dx: -20, dy: 0,   leader: true },
   '5C': { t: 0.45, dx: -23, dy: 0,   leader: true },
   '4D': { t: 0.58098, dx: -21, dy: 4,   leader: true },
-  '2B': { t: 0.62, dx: -22, dy: -3,  leader: true },
-  '2C': { t: 0.42, dx: 6,   dy: 23,  leader: true },
+  '2C': { t: 0.62, dx: -22, dy: -3,  leader: true },
+  '2D': { t: 0.42, dx: 6,   dy: 23,  leader: true },
 };
 
 function pointAtFrac(pts: P[], frac: number): P {

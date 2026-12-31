@@ -47,7 +47,7 @@ function nearestPasses(fc: any, course: any): Pass[] {
 }
 
 /** Flow view: the elevation profile showing only the 100K, coloured and labelled by sweep segment,
- *  plus the divergent portion for the 20K's own segment (3A). Same frame, axes and scale as the normal chart. */
+ *  plus the divergent portion for the 20K's own segment (2A). Same frame, axes and scale as the normal chart. */
 export function renderFlowProfile(c: any, mainSvg: string, profileSvg: string): { svg: string; data: any } {
   const L = c.layout, W = L.elev[2] * 36 * 72, H = L.elev[3] * 24 * 72, pr = c.profiles['100K'];
   const [x0, x1] = L.elev_xlim, [y0, y1] = L.elev_ylim;
@@ -105,8 +105,8 @@ export function renderFlowProfile(c: any, mainSvg: string, profileSvg: string): 
     }
     i = j;
   }
-  const p2b = props.get('3A');
-  const seg2b: number[][] = fc.features.find((f: any) => f.properties.code === '3A')?.geometry.coordinates ?? [];
+  const p2b = props.get('2A');
+  const seg2b: number[][] = fc.features.find((f: any) => f.properties.code === '2A')?.geometry.coordinates ?? [];
   const idx2b = seg2b.map((_, i) => i);
   const precise = (P: number[][]) => 'M' + P.map(q => q[0].toFixed(3) + ',' + q[1].toFixed(3)).join('L');
   type Branch = { split: number; end: number; points: { index: number; m20: number; mile: number; ft: number; x: number; y: number }[]; parts: { code: string; from: number; to: number }[]; };
@@ -117,7 +117,7 @@ export function renderFlowProfile(c: any, mainSvg: string, profileSvg: string): 
     const on2b = (x: number, y: number) => !!p2b && seg2b.length > 1 && project(seg2b, idx2b, [x, y]).d <= 15;
     for (let i = a; i < b; i++) {
       const p = g20[i], q = g20[i + 1];
-      const code = on2b(p.x, p.y) && on2b(q.x, q.y) && on2b((p.x + q.x) / 2, (p.y + q.y) / 2) ? '3A' : '';
+      const code = on2b(p.x, p.y) && on2b(q.x, q.y) && on2b((p.x + q.x) / 2, (p.y + q.y) / 2) ? '2A' : '';
       const last = parts[parts.length - 1];
       if (last && last.code === code) last.to = i + 1 - a; else parts.push({ code, from: i - a, to: i + 1 - a });
     }
@@ -173,7 +173,7 @@ export function renderFlowProfile(c: any, mainSvg: string, profileSvg: string): 
   }
   const allBranches: Branch[] = branch4b ? [...branches, branch4b] : branches;
   const strip = allBranches.length ? '<g class="f20k" aria-label="20K divergence elevation profile">' + allBranches.map(br => partSvg(br, q => [q.x, q.y], 'fseg f20kbranch')).join('') + '</g>' : '';
-  const mainBranch = branches.find(br => br.parts.some(p => p.code === '3A')) ?? branches[0];
+  const mainBranch = branches.find(br => br.parts.some(p => p.code === '2A')) ?? branches[0];
   const branchPts: number[][] = mainBranch ? mainBranch.points.map(q => [q.x, q.y]) : [];
   const split100 = mainBranch?.split ?? 0;
 
@@ -198,9 +198,9 @@ export function renderFlowProfile(c: any, mainSvg: string, profileSvg: string): 
       const gp = g20[q.index];
       let named = nearestBreak([gp.x, gp.y]);
       if (!named) {
-        // Prefer the recorded endpoint of 3A (Dome Trail Jct lies on the 100K, slightly off the 20K departure).
-        const p = props.get('3A');
-        if (p && br.parts.some(part => part.code === '3A')) named = breaks.find(b => b.name === (n === 0 ? p.to : p.from)) ?? null;
+        // Prefer the recorded endpoint of 2A (Dome Trail Jct lies on the 100K, slightly off the 20K departure).
+        const p = props.get('2A');
+        if (p && br.parts.some(part => part.code === '2A')) named = breaks.find(b => b.name === (n === 0 ? p.to : p.from)) ?? null;
       }
       const co = named ? (named.canonical && canon[named.canonical] ? canon[named.canonical].coordinates : named.coordinates) : [gp.x, gp.y];
       const code = (n === 0 ? br.parts[0]?.code : br.parts[br.parts.length - 1]?.code) || '20K';

@@ -5919,7 +5919,7 @@
    ]
   },
   {
-   "code": "2A",
+   "code": "2B",
    "name": "Buena Suerte North",
    "from": "Waterhole Aid",
    "to": "Whit Roy Aid",
@@ -6237,9 +6237,9 @@
    ]
   },
   {
-   "code": "2B",
+   "code": "2C",
    "name": "Dome / Fresno Divide",
-   "from": "Buena Suerte Jct (2A)",
+   "from": "Buena Suerte Jct (2B)",
    "to": "Contrabando Aid",
    "miles": 6.28,
    "pathType": "Foot + bike",
@@ -8029,7 +8029,7 @@
    ]
   },
   {
-   "code": "3A",
+   "code": "2A",
    "name": "West Main Link (20K)",
    "from": "Waterhole Trail Jct",
    "to": "Dome Trail Jct",
@@ -8137,7 +8137,7 @@
    ]
   },
   {
-   "code": "2C",
+   "code": "2D",
    "name": "West Main / Waterhole Trail",
    "from": "Contrabando spur Jct",
    "to": "Waterhole Aid",
@@ -9929,8 +9929,8 @@
    "index": 346
   },
   {
-   "name": "Buena Suerte Jct (2A)",
-   "endpoint": "Buena Suerte Jct (2A)",
+   "name": "Buena Suerte Jct (2B)",
+   "endpoint": "Buena Suerte Jct (2B)",
    "course": "100K",
    "index": 232
   },
