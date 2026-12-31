@@ -2591,13 +2591,7 @@
    "to": "Rincon Junction",
    "miles": null,
    "pathType": "Foot + bike",
-   "sweep": {
-    "cutoff": {
-     "course": "55K",
-     "station": "2",
-     "visit": 1
-    }
-   },
+   "sweep": "3:46 PM",
    "traversal": "forward-from-start",
    "color": "#7F0000",
    "labelInk": "#ffffff",
@@ -4003,13 +3997,7 @@
    "to": "Fresno Canyon Rd Jct",
    "miles": 2.64,
    "pathType": "Foot + bike",
-   "sweep": {
-    "cutoff": {
-     "course": "55K",
-     "station": "2",
-     "visit": 1
-    }
-   },
+   "sweep": "3:46 PM",
    "color": "#08306B",
    "labelInk": "#ffffff",
    "vertices": [
@@ -4625,7 +4613,7 @@
    "to": "Righthand Shutup Aid",
    "miles": 2.7,
    "pathType": "4x4",
-   "sweep": "6:45 PM",
+   "sweep": "3:46 PM",
    "color": "#332288",
    "labelInk": "#ffffff",
    "vertices": [
@@ -4920,7 +4908,7 @@
    "to": "Buena Suerte / Old Gov't Jct",
    "miles": 6.32,
    "pathType": "Foot + bike",
-   "sweep": "6:45 PM",
+   "sweep": "3:46 PM",
    "color": "#107038",
    "labelInk": "#ffffff",
    "vertices": [
@@ -5937,7 +5925,7 @@
    "to": "Whit Roy Aid",
    "miles": null,
    "pathType": "Unpaved road",
-   "sweep": "9:30 PM",
+   "sweep": "6:46 PM",
    "color": "#56B4E9",
    "labelInk": "#111111",
    "vertices": [
@@ -6255,7 +6243,7 @@
    "to": "Contrabando Aid",
    "miles": 6.28,
    "pathType": "Foot + bike",
-   "sweep": "9:30 PM",
+   "sweep": "6:46 PM",
    "color": "#E69F00",
    "labelInk": "#111111",
    "vertices": [
@@ -8155,7 +8143,7 @@
    "to": "Waterhole Aid",
    "miles": 4.21,
    "pathType": "Foot + bike",
-   "sweep": "11:00 PM",
+   "sweep": "9:31 PM",
    "color": "#2445F5",
    "labelInk": "#ffffff",
    "vertices": [
