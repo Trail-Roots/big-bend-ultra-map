@@ -446,11 +446,11 @@ table.st-timing tr.cutv{display:table-row;margin:0}table.st-timing th,table.st-t
 .tlbox svg.timeline{display:block;width:100%;height:auto;max-width:100%;min-width:0}
 @media screen{.tlpage.collapsed .tlbox,.tlpage.collapsed .tl-note{display:none}}
 @media screen and (min-width:1100px){html body .sec-timeline > .doc.tlpage{width:11in!important;min-height:0!important;max-width:calc(calc(var(--host-vw, 1vw) * 100) - 48px)!important}}
-@page ptl{size:letter landscape;margin:.28in}
-@media print{html body .sec-timeline .tlpage{page:ptl;width:10.44in;height:7.94in;overflow:hidden}.tl-toggle{display:none!important}.tlbox svg.timeline{width:100%;height:auto;max-height:7.1in}}
+@page ptl{size:letter portrait;margin:.28in}
+@media print{html body .sec-timeline .tlpage{page:ptl;width:7.94in;height:10.44in;overflow:hidden}.tl-toggle{display:none!important}.tlbox svg.timeline{width:100%;height:auto;max-height:7.1in}}
 /* PDF Flow page: segment elevation profile above the runner flow chart. */
 @media print{
-  html body .sec-timeline .tl-flowprof{width:6.6in;margin:.04in auto .06in}
+  html body .sec-timeline .tl-flowprof{width:100%;margin:.04in auto .08in}
   html body .sec-timeline .tl-flowprof svg.profile{display:block;width:100%;height:auto}
   html body .sec-timeline .tl-flowprof svg.profile g.pbody > path.ln.prof,
   html body .sec-timeline .tl-flowprof svg.profile g.pbody > .plegend,
@@ -460,7 +460,7 @@ table.st-timing tr.cutv{display:table-row;margin:0}table.st-timing th,table.st-t
   html body .sec-timeline .tl-flowprof svg.profile .fp-other{display:none}
   html body .sec-timeline .tl-flowprof svg.profile > g.flowprof{display:inline}
   html body .sec-timeline .tl-flowprof svg.profile g.pbody > .fseg-copy{display:inline}
-  html body .sec-timeline .tlpage .tlbox svg.timeline{width:auto;height:3.55in;max-height:3.55in;margin:0 auto}
+  html body .sec-timeline .tlpage .tlbox svg.timeline{display:block;width:100%;height:auto;max-height:none;margin:0 auto}
 }
 /* print: page 1 = map only, page 2 = header + elevation (.charts), page 3 = calendar; boxes sized / zoomed by sections/10-map.ts */
 @media print{html body .sec-map .pg1{display:block;position:static;width:auto;height:auto;zoom:1;margin:0!important}html body .sec-map .pg1 .main{position:relative;overflow:visible;break-after:page}html body .sec-map .pg1 .charts{display:block;position:relative;break-before:page}}

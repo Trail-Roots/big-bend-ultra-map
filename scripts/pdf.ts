@@ -6,6 +6,7 @@ import { serveDist } from '../tools/serve';
 import * as mupdf from 'mupdf'; // PDF -> JPEG print images + text checks (WASM; no poppler / apt in CI)
 import { separateLinks } from './lib/separatelinks';
 import { fitPrintedCalendar } from './lib/printcal';
+import { fitPrintedFlow } from './lib/printflow';
 import { placeSweepLabels, adjustSweepTaps, checkSweepLayout } from '../site/lib/sweepplace';
 const orient = (f: string) => { const d = mupdf.Document.openDocument(fs.readFileSync(f), 'application/pdf'), o: string[] = []; for (let i = 0; i < d.countPages(); i++) { const [x0, y0, x1, y1] = d.loadPage(i).getBounds(); o.push(x1 - x0 > y1 - y0 ? 'L' : 'P'); } return o; };
 const D = path.resolve(import.meta.dir, '..', 'dist'), OUT = path.join(D, 'big-bend-ultra-2027-map.pdf');
@@ -27,6 +28,9 @@ try {
     const png = /\.png($|\?)/i.test(im.currentSrc); im.srcset = ''; im.src = cv.toDataURL(png ? 'image/png' : 'image/jpeg', 0.8); await im.decode().catch(() => {}); } });
   // Volunteer Sweep Segments: place the aid-station / POI labels and separate overlapping map tap areas (same layout pass as the approved proposal)
   { const placed = await p.evaluate(placeSweepLabels); await p.evaluate(adjustSweepTaps); const chk: any = await p.evaluate(checkSweepLayout); console.log('sweep page labels', (placed as any[]).length, 'layout', JSON.stringify(chk)); if (chk.hits.length || chk.wrapped.length) throw new Error('[pdf] sweep page layout problem'); }
+  const flowLayout = await p.evaluate(fitPrintedFlow);
+  console.log('pdf flow layout', JSON.stringify(flowLayout));
+  if (flowLayout.overlaps.length || flowLayout.clipped.length) throw new Error('[pdf] Flow page label overlap or clipping');
   const clippedCalendar = await p.evaluate(fitPrintedCalendar);
   if (clippedCalendar.length) throw new Error('[pdf] clipped calendar events: ' + clippedCalendar.join('; '));
   await p.pdf({ path: OUT, preferCSSPageSize: true, printBackground: true });
@@ -71,7 +75,7 @@ const pdfText = (n?: number) => { const doc = mupdf.Document.openDocument(fs.rea
   if (files.length !== pages.length) throw new Error(`print images ${files.length} != pages ${pages.length}`);
   fs.writeFileSync(path.join(P, 'pages.json'), JSON.stringify(files.map((f, i) => ({ src: 'print/' + f, o: pages[i] }))));
   // expected page sequence (README): map | access + elevation | calendar | [blank] | 5 x (race map on an odd page + 1 route list page) | 2 plans | 6 station pages | intersections (omitted when no photos) | operations | regional
-  if (!/^PLPP?(LL){5}P{8,}LLP$/.test(pages.join('')) || pages.map((x, i) => x === 'L' ? i + 1 : 0).filter(Boolean).slice(1, 11).filter((_, i) => i % 2 === 0).some((n) => n % 2 === 0)) throw new Error(`[pdf] page sequence ${pages.join('')} unexpected`);
+  if (!/^PLPP?(LL){5}P{8,}[LP]LP$/.test(pages.join('')) || pages.map((x, i) => x === 'L' ? i + 1 : 0).filter(Boolean).slice(1, 11).filter((_, i) => i % 2 === 0).some((n) => n % 2 === 0)) throw new Error(`[pdf] page sequence ${pages.join('')} unexpected`);
   console.log('print images', files.length, pages.join('')); }
 // PDF check: every aid-station print page carries its visible primary coordinates link text ("Map: lat, lng")
 { const st = JSON.parse(fs.readFileSync(path.join(import.meta.dir, '../content/stations.json'), 'utf8')), txt = pdfText();
