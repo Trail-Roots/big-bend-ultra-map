@@ -105,7 +105,8 @@ export function render(c: Ctx) {
     + 'html body .sec-map .sheet{display:flex;flex-direction:column;align-items:center;padding-top:6px;padding-left:8px;padding-right:8px;max-width:none}'
     + FD.trim() + '{display:flow-root;position:relative;flex:none;aspect-ratio:auto;height:auto;min-height:' + fh(gm.height) + ';container-type:inline-size;background:#fff;width:var(--map-fit-width,100%);max-width:100%}'
     + p1s.filter(([id]) => id !== 'pb-cal').map(([id, q]) => { const g = geom(q); return FD + '#' + id + '{position:absolute;margin:0;left:' + fx(g.left) + ';top:' + fy(g.top) + ';width:' + fl(g.width) + ';height:' + fh(g.height) + '}'; }).join('')
-    + (() => { const g = geom(calBox); return 'html:not(.sweepview) body .sec-map .sheet > .pg1 #pb-cal,html.sweepview body .sec-map .sheet > .pg1 #pb-cal{position:relative;left:auto;top:auto;width:' + fl(g.width) + ';margin:' + fy(g.top) + ' 0 0 ' + fx(g.left) + ';height:auto;max-height:none;min-height:' + fh(gm.top + gm.height - g.top) + ';overflow:visible}'; })()
+    + (() => { const g = geom(calBox); return 'html.sweepview body .sec-map .sheet > .pg1 #pb-cal{position:relative;left:auto;top:auto;width:' + fl(g.width) + ';margin:' + fy(g.top) + ' 0 0 ' + fx(g.left) + ';height:auto;max-height:none;min-height:' + fh(gm.top + gm.height - g.top) + ';overflow:visible}'; })()
+    + (() => { const g = geom(calBox); return 'html:not(.sweepview) body .sec-map .sheet > .pg1 #pb-cal{position:absolute;left:' + fx(g.left) + ';top:' + fy(g.top) + ';width:' + fl(g.width) + ';margin:0;height:' + fh(gm.top + gm.height - g.top) + ';max-height:' + fh(gm.top + gm.height - g.top) + ';min-height:0;box-sizing:border-box}'; })()
     + FD + '#pb-hdr{display:flex;justify-content:space-between;align-items:flex-start;gap:1cqw}'
     + FD + '#pb-hdr h1{font-size:' + (1.6 * fitScale) + 'cqw}'
     + FD + '#pb-hdr .subtitle{font-size:' + fitScale + 'cqw}'

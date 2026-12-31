@@ -1028,6 +1028,11 @@ if (document.documentElement.classList.contains('embed') && parent !== window) {
     moreBtn?.addEventListener('click', () => { sc.scrollBy({ top: Math.max(80, sc.clientHeight * 0.6), behavior: 'smooth' }); });
     filter(); setInterval(filter, 60000);
     requestAnimationFrame(syncMore);
+    if (typeof ResizeObserver !== 'undefined') {
+      const moreObserver = new ResizeObserver(syncMore);
+      moreObserver.observe(sc); moreObserver.observe(cv);
+    }
+    document.addEventListener('racesel', () => requestAnimationFrame(syncMore));
     // calendar shows the selected races' events + universal ones (title names no race); all races selected = every event
     document.addEventListener('racesel', filter); // one shared race selection: elevation legend, Layers / calendar distance checkboxes -> map, elevation, timeline, calendar
     document.addEventListener('change', (e) => {

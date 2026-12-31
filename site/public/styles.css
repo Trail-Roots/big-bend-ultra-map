@@ -1220,3 +1220,17 @@ svg.mainmap g.profile-highlight,svg.mainmap g.profile-highlight *{pointer-events
 html.pdfgen{--daynight-opacity:.18}
 svg.timeline stop.sky-day,svg.timeline stop.sky-night{stop-opacity:calc(var(--daynight-opacity) * var(--sky-weight))}
 rect.map-daynight{fill-opacity:calc(var(--daynight-opacity) * var(--sky-weight,0))}
+
+/* Calendar mode, two-column: the calendar list fills the remaining right column beside the fitted map. */
+@media screen and (min-width:1001px) {
+  html:not(.sweepview) body .sec-map .sheet > .pg1 .calbox#pb-cal { display:flex; flex-direction:column; }
+  html:not(.sweepview):not(.cal-fs) body .sec-map .sheet > .pg1 .calbox#pb-cal { overflow:hidden; }
+  html:not(.sweepview) body .sec-map .sheet > .pg1 .calbox#pb-cal .vw,
+  html:not(.sweepview) body .sec-map .sheet > .pg1 .calbox#pb-cal .vw-pane.on,
+  html:not(.sweepview) body .sec-map .sheet > .pg1 .calbox#pb-cal .vw-cal { flex:1 1 0%; height:0; min-height:0; max-height:100%; display:flex; flex-direction:column; }
+  html:not(.sweepview):not(.cal-fs) body .sec-map .sheet > .pg1 .calbox#pb-cal .cv { flex:1 1 0%; height:0; min-height:0; max-height:100%; display:flex; flex-direction:column; overflow:hidden; }
+  html:not(.sweepview):not(.cal-fs) body .sec-map .sheet > .pg1 .calbox#pb-cal .cv-head { flex:none; }
+  html:not(.sweepview):not(.cal-fs) body .sec-map .sheet > .pg1 .calbox#pb-cal .cv-list { flex:1 1 0%; height:0; min-height:0; max-height:none; overflow:hidden; position:relative; }
+  html:not(.sweepview):not(.cal-fs) body .sec-map .sheet > .pg1 .calbox#pb-cal .cv-scroll { flex:1 1 0%; height:0; min-height:0; max-height:none; overflow-x:hidden; overflow-y:auto; overscroll-behavior:auto; }
+  html:not(.sweepview) body .sec-map .sheet > .pg1 .calbox#pb-cal .cv-more-btn { display:none; }
+}
