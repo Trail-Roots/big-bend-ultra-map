@@ -26,6 +26,26 @@ const resolve = (v: any): number[] => {
   return v;
 };
 
+
+const cutoffMinutes = (() => {
+  const set = new Set<number>();
+  const parse = (t: string) => { const m = String(t).match(/^(\d{1,2}):(\d{2}) (AM|PM)$/); if (!m) return null; return ((+m[1]) % 12 + (m[3] === 'PM' ? 12 : 0)) * 60 + +m[2]; };
+  for (const visits of Object.values(rd('content/cutoffs.json')) as any[]) {
+    if (!Array.isArray(visits)) continue;
+    for (const q of visits) { const t = parse(q.cutoff); if (t !== null) set.add(t); }
+  }
+  return set;
+})();
+const exactCutoff = (sweep: string) => {
+  const m = sweep.match(/^(\d{1,2}):(\d{2}) (AM|PM)$/);
+  if (!m) return sweep;
+  let t = ((+m[1]) % 12 + (m[3] === 'PM' ? 12 : 0)) * 60 + +m[2];
+  if (cutoffMinutes.has(t) || !cutoffMinutes.has(t - 1)) return sweep;
+  t -= 1;
+  const h24 = Math.floor(t / 60) % 24, mi = t % 60;
+  return `${h24 % 12 || 12}:${String(mi).padStart(2, '0')} ${h24 < 12 ? 'AM' : 'PM'}`;
+};
+
 const features = def.segments.map((s: any) => {
   const coordinates = s.vertices.map(resolve);
   const runs = s.runs.map((r: any) => ({ cls: r.cls, miles: +len(coordinates.slice(r.from, r.to + 1)).toFixed(3), coordinates: coordinates.slice(r.from, r.to + 1) }));
@@ -40,6 +60,9 @@ const features = def.segments.map((s: any) => {
     if (!visit || !/^\d{1,2}:\d{2} (AM|PM)$/.test(visit.cutoff)) throw new Error('[segments] unresolved sweep cutoff for ' + s.code);
     props.sweep = visit.cutoff;
   }
+  // Sweep eligibility is the cutoff itself. Older stored times are that cutoff plus one minute;
+  // if a stored time is exactly one minute after a published cutoff, use the cutoff.
+  if (typeof props.sweep === 'string') props.sweep = exactCutoff(props.sweep);
   return { type: 'Feature', properties: { ...props, runs }, geometry: { type: 'LineString', coordinates } };
 });
 const breaks = def.breaks.map((b: any) => ({ ...b, coordinates: b.canonical ? [...point(b.canonical).coordinates] : resolve([b.course, b.index]) }));
