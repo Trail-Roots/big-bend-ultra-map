@@ -213,9 +213,7 @@ if (hdEl && prof) {
   }
   // Segment states come directly from the clock and simulated runner positions.
   const sweepMap: Record<string, Record<string, number[][]>> = JSON.parse(main.querySelector('#sweep-course-data')?.textContent || '{}');
-  // The rolling shutdown starts at the Righthand Shutup outbound cutoff. These segments wait
-  // for every runner's final pass, including runners who have not reached that pass yet.
-  const rollingSegments = new Set(['1A', '2A', '2B', '2C', '3A', '4A', '4B', '4C', '4D']);
+  // Every segment waits for every active runner's final pass, including runners who have not reached it yet.
   const rollingMap: Record<string, Record<string, number[][]>> = structuredClone(sweepMap);
   const returnMap: Record<string, Record<string, number[][]>> = JSON.parse(main.querySelector('#sweep-return-data')?.textContent || '{}');
   for (const [k, own] of Object.entries(returnMap)) for (const [code, intervals] of Object.entries(own)) {
@@ -319,20 +317,7 @@ if (hdEl && prof) {
       const own = sweepMap[d.k]; if (!own) continue;
       for (const code of due) {
         if (waiting.has(code)) continue;
-        if (rollingSegments.has(code)) {
-          if ((rollingMap[d.k]?.[code] ?? []).some(([from, to]) => mile < to && (d.stop < 0 || d.stop > from))) waiting.add(code);
-          continue;
-        }
-        // Earlier segments keep their existing rule: wait only for runners present at the sweep time.
-        if (f < 0) continue;
-        const cutoff = +sweepLabels.get(code)!.dataset.sweepAt!;
-        const atCutoff = (cutoff - C.start - d.o) / d.T;
-        if (atCutoff < 0 || atCutoff > 1) continue;
-        const startMile = effAt(d.cv, atCutoff);
-        if (d.stop >= 0 && startMile >= d.stop) continue;
-        for (const [from, to] of own[code] ?? []) {
-          if (startMile >= from && startMile < to && mile >= from && mile < to) { waiting.add(code); break; }
-        }
+        if ((rollingMap[d.k]?.[code] ?? []).some(([from, to]) => mile < to && (d.stop < 0 || d.stop > from))) waiting.add(code);
       }
     }
     updateStations(t);

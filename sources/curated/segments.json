@@ -9,7 +9,7 @@
    "to": "Burnt Camp Trailhead (parking)",
    "miles": 3.38,
    "pathType": "Foot only",
-   "sweep": "1:15 PM",
+   "sweep": "10:31 AM",
    "color": "#661100",
    "labelInk": "#ffffff",
    "vertices": [
@@ -715,7 +715,7 @@
    "to": "Paso al Solitario Aid",
    "miles": 2.75,
    "pathType": "4x4",
-   "sweep": "1:15 PM",
+   "sweep": "10:31 AM",
    "color": "#0072B2",
    "labelInk": "#ffffff",
    "vertices": [
@@ -1090,7 +1090,7 @@
    "to": "Main Park Rd Jct",
    "miles": 4.13,
    "pathType": "4x4",
-   "sweep": "3:45 PM",
+   "sweep": "1:16 PM",
    "color": "#E41A1C",
    "labelInk": "#ffffff",
    "vertices": [
@@ -1617,7 +1617,7 @@
    "to": "Pila Montoya 3",
    "miles": null,
    "pathType": "Unpaved road",
-   "sweep": "3:45 PM",
+   "sweep": "1:16 PM",
    "color": "#AA4499",
    "labelInk": "#ffffff",
    "vertices": [
@@ -1952,7 +1952,7 @@
    "to": "Fresno Canyon Rd Jct",
    "miles": null,
    "pathType": "Foot + bike",
-   "sweep": "3:45 PM",
+   "sweep": "1:16 PM",
    "color": "#00B5C8",
    "labelInk": "#111111",
    "vertices": [
@@ -2275,7 +2275,7 @@
    "to": "Righthand Shutup Aid",
    "miles": 2.22,
    "pathType": "4x4",
-   "sweep": "3:45 PM",
+   "sweep": "1:16 PM",
    "color": "#A6D854",
    "labelInk": "#111111",
    "vertices": [
@@ -2591,7 +2591,7 @@
    "to": "Rincon Junction",
    "miles": null,
    "pathType": "Foot + bike",
-   "sweep": "10:31 AM",
+   "sweep": "3:46 PM",
    "traversal": "forward-from-start",
    "color": "#7F0000",
    "labelInk": "#ffffff",
@@ -3997,7 +3997,7 @@
    "to": "Fresno Canyon Rd Jct",
    "miles": 2.64,
    "pathType": "Foot + bike",
-   "sweep": "10:31 AM",
+   "sweep": "3:46 PM",
    "color": "#08306B",
    "labelInk": "#ffffff",
    "vertices": [
@@ -4613,7 +4613,7 @@
    "to": "Righthand Shutup Aid",
    "miles": 2.7,
    "pathType": "4x4",
-   "sweep": "10:31 AM",
+   "sweep": "3:46 PM",
    "color": "#332288",
    "labelInk": "#ffffff",
    "vertices": [
@@ -4908,7 +4908,7 @@
    "to": "Buena Suerte / Old Gov't Jct",
    "miles": 6.32,
    "pathType": "Foot + bike",
-   "sweep": "10:31 AM",
+   "sweep": "3:46 PM",
    "color": "#107038",
    "labelInk": "#ffffff",
    "vertices": [
