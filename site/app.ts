@@ -250,7 +250,7 @@ if (hdEl && prof) {
     if (state) { if (g.dataset.stationState !== state) g.dataset.stationState = state; }
     else if (g.dataset.stationState !== undefined) delete g.dataset.stationState;
   };
-  // Same placement as the closed X: upper right of the station marker, in proportion on the smaller profile markers.
+  // Same placement as the closed X: upper right of the station marker.
   const addStationBadge = (marker: SVGGraphicsElement, template: SVGGElement, cls: string) => {
     const badge = template.cloneNode(true) as SVGGElement;
     const circle = badge.querySelector('circle')!;
@@ -260,10 +260,7 @@ if (hdEl && prof) {
     const wrapper = document.createElementNS('http://www.w3.org/2000/svg', 'g');
     wrapper.setAttribute('class', cls);
     wrapper.setAttribute('aria-hidden', 'true');
-    let transform = 'translate(' + (d - +circle.getAttribute('cx')!) + ' ' + (-d - +circle.getAttribute('cy')!) + ')';
-    if (marker.closest('g.pcall')) {
-      transform = 'translate(' + d + ' ' + (-d) + ') scale(' + scale + ') translate(' + (-(+circle.getAttribute('cx')!)) + ' ' + (-(+circle.getAttribute('cy')!)) + ')';
-    }
+    const transform = 'translate(' + (d - +circle.getAttribute('cx')!) + ' ' + (-d - +circle.getAttribute('cy')!) + ')';
     wrapper.setAttribute('transform', transform);
     wrapper.appendChild(badge);
     for (const child of marker.children) child.classList.add('station-original');
@@ -297,12 +294,10 @@ if (hdEl && prof) {
       const at = stationClosures.get(st);
       return t >= 0 && at !== undefined && t + 1e-6 >= at && !waitingStations.has(st);
     };
-    const markers = [
-      ...main.querySelectorAll<SVGGraphicsElement>('g.stpick[data-station] g.marker'),
-      ...document.querySelectorAll<SVGGraphicsElement>('#pb-prof > svg.profile g.pcall[data-st] g.marker')
-    ];
+    // Open/closed station indicators are shown on the main map only, never on the elevation profile.
+    const markers = [...main.querySelectorAll<SVGGraphicsElement>('g.stpick[data-station] g.marker')];
     for (const marker of markers) {
-      const st = marker.closest('g.pcall')?.getAttribute('data-st') ?? marker.getAttribute('data-station') ?? '';
+      const st = marker.getAttribute('data-station') ?? '';
       const isClosed = closed(st);
       const opens = stationOpenings.get(st);
       const isPending = !isClosed && t >= 0 && opens !== undefined && t + 1e-6 < opens;
@@ -375,7 +370,6 @@ if (hdEl && prof) {
     else if (runnerAccess.getAttribute('mask') === 'url(#runner-course-mask)') runnerAccess.removeAttribute('mask');
   };
   document.addEventListener('bbu-viewchange', () => updateSweeps(tShown));
-  document.querySelector('#pb-prof > svg.profile')?.addEventListener('profilescale', () => { updateStations(tShown); });
   let tShown = -1, hovY = -1; // hovY: pointer y in the timeline (−1 = auto-play: time only)
   const pc = (mpm: number) => { const v = Math.round(mpm * 60); return `${Math.floor(v / 60)}:${String(v % 60).padStart(2, '0')}`; };
   // next cutoff after t for course k (optionally at one station): [mile, minutes after start, station]

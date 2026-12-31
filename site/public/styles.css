@@ -1061,12 +1061,9 @@ svg.mainmap .swbadge[data-state="closed"] .sweep-closed,svg.mainmap .swbadge[dat
 .station-waiting .sweep-waiting{display:inline}
 @media screen{
  svg.mainmap g.marker[data-station-state="closed"] > .station-original,
- svg.mainmap g.stlabel[data-station-state="closed"],
- #pb-prof > svg.profile g.pcall g.marker[data-station-state="closed"] > .station-original{opacity:.6}
- svg.mainmap g.marker[data-station-state="closed"] > .station-closed,
- #pb-prof > svg.profile g.pcall g.marker[data-station-state="closed"] > .station-closed{display:inline;opacity:1}
- svg.mainmap g.marker[data-station-state="pending"] > .station-waiting,
- #pb-prof > svg.profile g.pcall g.marker[data-station-state="pending"] > .station-waiting{display:inline;opacity:1}
+ svg.mainmap g.stlabel[data-station-state="closed"]{opacity:.6}
+ svg.mainmap g.marker[data-station-state="closed"] > .station-closed{display:inline;opacity:1}
+ svg.mainmap g.marker[data-station-state="pending"] > .station-waiting{display:inline;opacity:1}
 }
 
 /* Flow view: runner charts above the segment list. Keep the elevation chart laid out to preserve the panel footprint. */
