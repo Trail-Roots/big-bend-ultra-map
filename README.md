@@ -141,20 +141,38 @@ notice next to Download PDF on the web page. Set it to `false` and rebuild (`bun
 
 ### Locations
 
-- Rincon: <https://www.google.com/maps/search/?api=1&query=29.407652,-103.857292>
+- Rincon restroom: <https://www.google.com/maps/search/?api=1&query=29.407652,-103.857292>
 - Sauceda: <https://www.google.com/maps/search/?api=1&query=29.469013,-103.957010>
+- Burnt Camp Trailhead (parking): <https://www.google.com/maps/search/?api=1&query=29.464370,-103.825980>
+- Pila Montoya 3: <https://www.google.com/maps/search/?api=1&query=29.491950,-103.858940>
+- Main Park Rd Jct: <https://www.google.com/maps/search/?api=1&query=29.519090,-103.853440>
+- Fresno Canyon Rd Jct: <https://www.google.com/maps/search/?api=1&query=29.471290,-103.867580>
+- Rincon Junction: <https://www.google.com/maps/search/?api=1&query=29.410740,-103.861990>
+- Chimney Rock / Rincon Loop Jct: <https://www.google.com/maps/search/?api=1&query=29.379420,-103.829640>
+- Fresno Canyon Rd Jct: <https://www.google.com/maps/search/?api=1&query=29.373570,-103.856220>
+- Buena Suerte / Old Gov't Jct: <https://www.google.com/maps/search/?api=1&query=29.345150,-103.829790>
+- Buena Suerte Jct (3A): <https://www.google.com/maps/search/?api=1&query=29.323260,-103.800920>
+- Waterhole Trail Jct: <https://www.google.com/maps/search/?api=1&query=29.315270,-103.804540>
+- Dome Trail Jct: <https://www.google.com/maps/search/?api=1&query=29.319350,-103.805300>
 - Start / Finish: <https://www.google.com/maps/search/?api=1&query=29.270540,-103.757188>
 - Waterhole: <https://www.google.com/maps/search/?api=1&query=29.317977,-103.795332>
 - Contrabando: <https://www.google.com/maps/search/?api=1&query=29.300373,-103.845625>
 - Whit Roy: <https://www.google.com/maps/search/?api=1&query=29.344005,-103.818072>
 - Shutup: <https://www.google.com/maps/search/?api=1&query=29.445718,-103.863270>
 - Solitario: <https://www.google.com/maps/search/?api=1&query=29.491795,-103.803597>
+- Start: Paso al Solitario Aid (Google Maps): <https://www.google.com/maps/search/?api=1&query=29.491760,-103.803660>
+- End: Righthand Shutup Aid (Google Maps): <https://www.google.com/maps/search/?api=1&query=29.445530,-103.863410>
+- Start: Whit Roy Aid (Google Maps): <https://www.google.com/maps/search/?api=1&query=29.344010,-103.818170>
+- Start: Waterhole Aid (Google Maps): <https://www.google.com/maps/search/?api=1&query=29.317990,-103.795220>
+- End: Contrabando Aid (Google Maps): <https://www.google.com/maps/search/?api=1&query=29.300290,-103.845560>
+- Start: Contrabando spur Jct (Google Maps): <https://www.google.com/maps/search/?api=1&query=29.301830,-103.843660>
+- Start: Start/Finish (Google Maps): <https://www.google.com/maps/search/?api=1&query=29.270520,-103.757160>
 - Lajitas Trail, 22403 Lone Star Ranch Rd, Terlingua, TX 79852, USA: <https://www.google.com/maps/search/?api=1&query=Lajitas%20Trail%2C%2022403%20Lone%20Star%20Ranch%20Rd%2C%20Terlingua%2C%20TX%2079852%2C%20USA>
 - Barton Warnock Visitor Center, 21800 FM170, Terlingua, TX 79852, USA: <https://www.google.com/maps/search/?api=1&query=Barton%20Warnock%20Visitor%20Center%2C%2021800%20FM170%2C%20Terlingua%2C%20TX%2079852%2C%20USA>
 - 29.445718309498755, -103.86327034213237: <https://www.google.com/maps/search/?api=1&query=29.445718309498755%2C%20-103.86327034213237>
 - 29.300372549553572,-103.84562511477459: <https://www.google.com/maps/search/?api=1&query=29.300372549553572%2C-103.84562511477459>
-- Whit-Roy Cinnabar Mine, 1900 Sauceda Ranch Road, Redford, TX 79846, USA: <https://www.google.com/maps/search/?api=1&query=Whit-Roy%20Cinnabar%20Mine%2C%201900%20Sauceda%20Ranch%20Road%2C%20Redford%2C%20TX%2079846%2C%20USA>
 - Paso al Solitario, Solitario Road, Redford, TX 79846, USA: <https://www.google.com/maps/search/?api=1&query=Paso%20al%20Solitario%2C%20Solitario%20Road%2C%20Redford%2C%20TX%2079846%2C%20USA>
+- Whit-Roy Cinnabar Mine, 1900 Sauceda Ranch Road, Redford, TX 79846, USA: <https://www.google.com/maps/search/?api=1&query=Whit-Roy%20Cinnabar%20Mine%2C%201900%20Sauceda%20Ranch%20Road%2C%20Redford%2C%20TX%2079846%2C%20USA>
 - 29.31797692590845, -103.79533238192568: <https://www.google.com/maps/search/?api=1&query=29.31797692590845%2C%20-103.79533238192568>
 - Map: 29.27054, -103.75719: <https://www.google.com/maps?q=29.270540,-103.757188>
 - Barton Warnock Visitor Center: <https://www.google.com/maps/search/?api=1&query=Barton%20Warnock%20Visitor%20Center%2C%20TX>
@@ -209,9 +227,11 @@ notice next to Download PDF on the web page. Set it to `false` and rebuild (`bun
 ### Other
 
 - Trail Roots · Big Bend Ultra race page (header, logo, footer): <https://trailroots.com/big-bend-ultra>
+- Lodging (Stay22, opens in a new tab): <https://www.stay22.com/embed/6a3b6089aa090046926ecf10>
 - Register: <https://runsignup.com/Race/Register/?raceId=163892>
-- Accommodations (Stay22, opens in a new tab): <https://www.stay22.com/embed/6a3b6089aa090046926ecf10>
+- Trail Roots · Big Bend Ultra race page (header, logo, footer): <https://trailroots.com/volunteers>
 - Trail Roots · Big Bend Ultra race page (header, logo, footer): <https://trailroots.com/regulations>
 - https://www.t-mobile.com/coverage/satellite-phone-service: <https://www.t-mobile.com/coverage/satellite-phone-service>
 - Cutoff Times: <https://docs.google.com/spreadsheets/d/1FZw9u3cEPj2rPkT9pba0crKXQ9RnULilq0reSMw1LvU/edit?usp=sharing>
+- Skratch Labs: <https://www.skratchlabs.com/>
 <!-- links:end -->

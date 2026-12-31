@@ -335,16 +335,6 @@ export function applyFlowView(on: boolean) {
     };
     let press: { x: number; y: number; g: SVGGElement | null } | null = null;
     const fjOf = (t: EventTarget | null) => t instanceof Element ? t.closest<SVGGElement>('svg.profile g.fj') : null;
-    // Mobile browsers may retarget a tap on a label to a nearby junction's hit area.
-    // Prefer the visible label actually underneath the touch point.
-    const labelAt = (e: PointerEvent): Element | null => {
-      if (e.pointerType === 'mouse' || !fjOf(e.target)) return null;
-      for (const l of prof!.querySelectorAll('g.flowprof .fseglab, g.flowprof .f20klab')) {
-        const r = l.getBoundingClientRect();
-        if (e.clientX >= r.left && e.clientX <= r.right && e.clientY >= r.top && e.clientY <= r.bottom) return l;
-      }
-      return null;
-    };
     const actualAt = (e: PointerEvent): Element | null => {
       if (e.pointerType === 'mouse' || !flow()) return e.target instanceof Element ? e.target : null;
       const hits = document.elementsFromPoint(e.clientX, e.clientY);
