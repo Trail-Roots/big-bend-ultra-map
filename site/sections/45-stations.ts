@@ -138,7 +138,7 @@ function briefCard(c: Ctx, k: string) {
 <header class="stc-head">
 <button type="button" class="stc-mapbtn" data-station="${esc(k)}" tabindex="-1" aria-hidden="true"><div class="stc-map st-map" data-station="${esc(k)}"></div></button>
 <svg class="st-badge" viewBox="-42 -42 84 84" overflow="visible" aria-hidden="true">${station(0, 0, k, s.spectator, { s: k === 'S/F' ? 2900 : 2000, fs: k === 'S/F' ? 34 : 28, badge: false, colors: c.colors, link: false })}</svg>
-<div class="stc-title"><h3>${esc(title)}</h3>${s.long ? `<p class="stc-sub">${esc(s.long)}</p>` : ''}</div>
+<div class="stc-title"><h3>${esc(title)}</h3>${s.long && s.long !== s.name ? `<p class="stc-sub">${esc(s.long)}</p>` : ''}</div>
 <button type="button" class="stc-full" data-station="${esc(k)}" aria-label="${esc(title)}: open full screen">${icon('expand')}</button>
 </header>
 <div class="stc-cols">${amList(a, 'web', { bagRaces: bagRacesFromSheet(c.courses.order)[k] ?? [], linkBags: false })}${cutsCol(c, k)}</div>
@@ -184,7 +184,7 @@ export function stCard(c: Ctx, k: string, print = false) {
     })).join('');
     const photo = a.photo ? `<img src="${esc(a.photo)}" alt="${esc(s.name)} aid station">` : `<div class="ph-empty">${icon('pin')}<span>Photo coming soon</span></div>`;
     const title = (print || k === 'S/F') ? s.name : `${k} · ${s.name}`;
-    return `<header class="st-head"><svg class="st-badge" viewBox="-42 -42 84 84" overflow="visible" aria-hidden="true">${station(0, 0, k, s.spectator, { s: k === 'S/F' ? 2900 : 2000, fs: k === 'S/F' ? 34 : 28, badge: false, colors: c.colors, link: false })}</svg><div><h2>${esc(title)}</h2><p class="note">${esc(s.long ?? '')} · ${(s.elevation_ft ?? 0).toLocaleString('en-US')} ft</p></div></header>
+    return `<header class="st-head"><svg class="st-badge" viewBox="-42 -42 84 84" overflow="visible" aria-hidden="true">${station(0, 0, k, s.spectator, { s: k === 'S/F' ? 2900 : 2000, fs: k === 'S/F' ? 34 : 28, badge: false, colors: c.colors, link: false })}</svg><div><h2>${esc(title)}</h2><p class="note">${s.long && s.long !== s.name ? esc(s.long) + ' · ' : ''}${(s.elevation_ft ?? 0).toLocaleString('en-US')} ft</p></div></header>
 <div class="st-grid"><div class="st-map" data-station="${esc(k)}"></div><figure class="st-photo">${photo}</figure></div>
 <div class="st-info"><section class="st-open"><h3>Open</h3><p class="st-hours"><span class="st-gico" aria-hidden="true">${icon('clock')}</span><b>${esc(s.hours ?? '?')}</b></p><h3 class="st-subh">Map</h3><p class="st-coordp"><span class="st-gico" aria-hidden="true">${icon('pin')}</span><a class="st-coord" href="https://www.google.com/maps?q=${ll}" target="_blank" rel="noopener"><span class="st-k">Map: </span>${llTxt}</a></p>${NEAR[k] ? `<h3 class="st-subh">Nearby</h3><p class="st-nearp"><span class="st-gico" aria-hidden="true">${icon('compass')}</span><span class="st-k">Nearby: </span><a class="st-near" href="https://www.google.com/maps/search/?api=1&amp;query=${encodeURIComponent(NEAR[k] + ', TX')}" target="_blank" rel="noopener">${esc(NEAR[k])}</a></p>` : ''}</section>
 <section class="st-avail"><h3>Available</h3>${amList(a, print ? 'print' : 'web', { bagRaces: bagRacesFromSheet(c.courses.order)[k] ?? [], linkBags: !print })}${!print && vehicleLimit(a) === '4x4 only' ? `<p class="st-vol"><a class="st-volbtn" href="${VOLUNTEER_HREF}" target="_blank" rel="noopener">Volunteer</a></p>` : ''}</section>

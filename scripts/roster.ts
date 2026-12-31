@@ -7,7 +7,7 @@ import { chromium } from 'playwright';
 import * as mupdf from 'mupdf';
 import { renderSweepPage } from '../site/lib/sweeppage';
 import { compareSweepSegments, sweepCodePill } from '../site/lib/sweep-swatch';
-import { esc } from '../site/lib/util';
+import { esc, markerDefs, station } from '../site/lib/util';
 
 const ROOT = path.resolve(import.meta.dir, '..');
 const at = (p: string) => path.join(ROOT, p);
@@ -50,7 +50,7 @@ const hasText = (c: Contact) => ['name', 'phone', 'plate', 'notes'].some(k => (c
 function buildSections(data: any): { sections: Section[]; codes: string[] } {
   if (!isObject(data)) return fail('Roster data must be an object.');
   for (const k of Object.keys(data)) {
-    if (!['_instructions', 'sweeps', 'stations', 'radio', 'admin'].includes(k)) fail('Roster data contains an unsupported section.');
+    if (!['_instructions', 'sweeps', 'stations', 'venue', 'radio', 'admin', 'blankRows'].includes(k)) fail('Roster data contains an unsupported section.');
   }
 
   // Same source and ordering as the race PDF's Volunteer Sweep Segments table.
@@ -108,33 +108,59 @@ function buildSections(data: any): { sections: Section[]; codes: string[] } {
     if (!s) return fail('Missing station definition for ' + k + '.');
     let title = String(s.name);
     let detail = String(s.long ?? '');
-    if (k === '1') title += ' / Alpha';
-    // Whit Roy and the logistics map's Mines Aid are the same location (formerly Bravo).
-    if (k === '3' && !order.some(id => id !== k && /mines/i.test(String(stationData.stations[id]?.name ?? '')))) title += ' / The Mines';
+    if (detail === title) detail = '';
     if (k === '4' || k === '5') { title = String(s.long || s.name); detail = ''; }
+    const badge = '<svg class="station-badge" viewBox="' + (k === 'S/F' ? '-42 -42 84 84' : '-35 -35 70 70') + '" role="img" aria-label="' + esc('Station ' + k) + '">' +
+      station(0, 0, k, s.spectator, { s: k === 'S/F' ? 2900 : 2000, fs: k === 'S/F' ? 34 : 28, badge: false, colors: readJson('content/colors.json'), link: false }) +
+      '</svg>';
     const value = Object.hasOwn(given, k) ? given[k] : {};
     const contacts = Array.isArray(value) ? value : [value];
     contacts.forEach((raw: any, i: number) => {
       const c = validate(raw, 'stations[' + k + '] entry ' + (i + 1));
-      if (!c.exclude) stationRows.push({ title, detail, contact: c });
+      if (!c.exclude) stationRows.push({ title, detail, badge, contact: c });
     });
   }
 
-  const flexible = (section: 'radio' | 'admin'): Row[] => {
-    const value = data[section] === undefined ? readJson(TEMPLATE)[section] : data[section];
-    return list(value, section).flatMap((raw, i) => {
-      const c = validate(raw, section + '[' + i + ']', ['role']);
-      return c.exclude ? [] : [{ title: c.role ?? '', contact: c }];
-    });
-  };
+  const template = readJson(TEMPLATE);
+  if (data.venue !== undefined && data.radio !== undefined) fail('Use either venue or the legacy radio field, not both.');
+  let venue: any[] = [...list(data.venue ?? data.radio ?? template.venue, 'venue')];
+  let admin: any[] = [...list(data.admin ?? template.admin, 'admin')];
+  const isOther = (c: any) => isObject(c) && String(c.role ?? '').trim().toLowerCase() === 'other';
+
+  // Preserve entries copied from the previous template.
+  if (data.venue === undefined && data.radio !== undefined) {
+    const liaison = admin.filter(c => isObject(c) && c.role === 'Park liaison (TPWD)');
+    if (liaison.length) {
+      venue.push(...liaison);
+      admin = admin.filter(c => !(isObject(c) && c.role === 'Park liaison (TPWD)'));
+    }
+    for (const entry of template.venue.slice(3)) {
+      if (!venue.some(c => isObject(c) && c.role === entry.role)) venue.push(entry);
+    }
+  }
+  let blankRows: any[];
+  if (data.blankRows !== undefined) {
+    blankRows = [...list(data.blankRows, 'blankRows')];
+  } else {
+    const legacy = admin.filter(isOther);
+    blankRows = legacy.length ? legacy : [...template.blankRows];
+    admin = admin.filter(c => !isOther(c));
+  }
+
+  const flexible = (value: any[], section: string): Row[] => value.flatMap((raw, i) => {
+    const c = validate(raw, section + '[' + i + ']', ['role']);
+    const title: string = isOther(c) ? '' : (c.role ?? '');
+    return c.exclude ? [] : [{ title, contact: c }];
+  });
 
   return {
     codes,
     sections: [
       { title: 'Sweep Segments', rows: sweepRows },
       { title: 'Aid Stations', rows: stationRows },
-      { title: 'Radio Command', rows: flexible('radio') },
-      { title: 'Admin & Support', rows: flexible('admin') }
+      { title: 'Venue / Jurisdiction', rows: flexible(venue, 'venue') },
+      { title: 'Admin & Support', rows: flexible(admin, 'admin') },
+      { title: '', rows: flexible(blankRows, 'blankRows') }
     ]
   };
 }
@@ -146,18 +172,29 @@ function cell(value: string | undefined): string {
     : '<td class="contact blank"><span class="write-in"></span></td>';
 }
 
-function sectionHtml(section: Section): string {
+function sectionHtml(section: Section, showColumns = true): string {
   if (!section.rows.length) return '';
-  return '<section style="--rows:' + section.rows.length + '"><h2>' + esc(section.title) + '</h2><table>' +
+  const blank = section.title === '';
+  return '<section' + (blank ? ' class="write-section"' : '') + ' style="--rows:' + section.rows.length + '">' +
+    (blank ? '' : '<h2>' + esc(section.title) + '</h2>') + '<table>' +
     '<colgroup><col class="role-col"><col class="name-col"><col class="phone-col"><col class="plate-col"><col class="notes-col"></colgroup>' +
-    '<thead><tr><th>Role/Assignment</th><th>Name</th><th>Phone</th><th>Vehicle plate</th><th>Notes</th></tr></thead><tbody>' +
-    section.rows.map((r, i) =>
-      '<tr class="' + (i % 2 === 1 ? 'alt' : '') + '"><td class="role"><div class="assignment">' +
-      (r.badge ?? '') + '<div class="assignment-text"><div class="sn">' +
-      (r.title.trim() ? esc(r.title) : '<span class="write-in"></span>') + '</div>' +
-      (r.detail ? '<div class="ep">' + esc(r.detail) + '</div>' : '') +
-      '</div></div></td>' + cell(r.contact.name) + cell(r.contact.phone) + cell(r.contact.plate) + cell(r.contact.notes) + '</tr>'
-    ).join('') + '</tbody></table></section>';
+    (showColumns ? '<thead><tr><th>Role/Assignment</th><th>Name</th><th>Phone</th><th>Vehicle plate</th><th>Notes</th></tr></thead>' : '') +
+    '<tbody>' +
+    section.rows.map((r, i) => {
+      const cls = ' class="' + (i % 2 === 1 ? 'alt' : '') + '"';
+      if (blank && !r.title.trim()) {
+        const writeCell = (value: string | undefined) => (value ?? '').trim()
+          ? '<td class="contact">' + esc(value) + '</td>'
+          : '<td class="contact blank"></td>';
+        return '<tr' + cls + '><td class="role"></td>' + writeCell(r.contact.name) + writeCell(r.contact.phone) +
+          writeCell(r.contact.plate) + writeCell(r.contact.notes) + '</tr>';
+      }
+      return '<tr' + cls + '><td class="role"><div class="assignment">' +
+        (r.badge ? '<span class="badge-holder">' + r.badge + '</span>' : '') + '<div class="assignment-text"><div class="sn">' +
+        esc(r.title) + '</div>' +
+        (r.detail ? '<div class="ep">' + esc(r.detail) + '</div>' : '') +
+        '</div></div></td>' + cell(r.contact.name) + cell(r.contact.phone) + cell(r.contact.plate) + cell(r.contact.notes) + '</tr>';
+    }).join('') + '</tbody></table></section>';
 }
 
 function fontCss(): string {
@@ -209,6 +246,12 @@ const rosterCss = `
     .swpage.vB.roster .sn { font-size: 7.3pt; line-height: 1.15; }
     .swpage.vB.roster .ep { font-size: 6.3pt; line-height: 1.15; white-space: normal; margin-top: 1pt; }
     .swpage.roster .assignment { display: flex; align-items: center; gap: 4pt; }
+    .swpage.roster .badge-holder { flex: 0 0 23pt; display: inline-flex; align-items: center; justify-content: center; }
+    .swpage.roster svg.station-badge { display: block; width: 23pt; height: 23pt; margin: -3pt 0; overflow: visible; }
+    .swpage.roster svg .stnum { fill: #fff; font-weight: 700; }
+    .swpage.roster .columns .column:last-child { gap: 5pt; }
+    .swpage.roster .columns .column:last-child h2 { padding-top: 2pt; padding-bottom: 2pt; }
+    .swpage.vB.roster .write-section tbody td { border: .5pt solid #ccc; }
     .swpage.roster .assignment-text { min-width: 0; flex: 1; }
     .swpage.roster .pill { flex: none; font-size: 6.5pt; padding: 1.2pt 3pt; min-width: 20pt; line-height: 1.2; }
     .swpage.roster .write-in { display: block; width: 100%; margin-top: 9pt; border-bottom: .5pt dotted #aaa; height: 1pt; }
@@ -222,10 +265,9 @@ async function main() {
   const input = !blankOnly && fs.existsSync(at(LOCAL)) ? LOCAL : TEMPLATE;
   const { sections, codes } = buildSections(readJson(input));
 
-  // Balance the two columns: sweep segments and radio command on the left;
-  // aid stations and admin/support on the right.
-  const left = [sections[0], sections[2]];
-  const right = [sections[1], sections[3]];
+  // Sweeps and two unlabeled write-in rows on the left; remaining sections on the right.
+  const left = [sections[0], sections[4]];
+  const right = [sections[1], sections[2], sections[3]];
 
   // Reuse the race PDF's sweep-table CSS without repeating its map-layout diagnostics.
   const originalLog = console.log;
@@ -244,12 +286,12 @@ async function main() {
   const html = '<!doctype html><html lang="en"><head><meta charset="utf-8">' +
     '<meta http-equiv="Content-Security-Policy" content="default-src ' + "'none'" + '; style-src ' + "'unsafe-inline'" + '; font-src data:; img-src data:">' +
     '<title>Big Bend Ultra 2027 — Park Access Roster</title><style>' + fontCss() + css + rosterCss +
-    '</style></head><body><main class="swpage vB roster">' +
+    '</style></head><body><main class="swpage vB roster">' + markerDefs(readJson('content/colors.json')) +
     '<header class="hdr"><div class="hdr-left"><h1>Park Access Roster</h1>' +
     '<div class="sub"><b>Big Bend Ultra 2027</b> &middot; Sunday, January 17, 2027 &middot; Sweep times CT</div></div>' +
     '<div class="hdr-right"><span class="private">Private &mdash; park access only</span></div></header>' +
-    '<div class="columns"><div class="column">' + left.map(sectionHtml).join('') +
-    '</div><div class="column">' + right.map(sectionHtml).join('') + '</div></div>' +
+    '<div class="columns"><div class="column">' + left.map((section, i) => sectionHtml(section, i === 0)).join('') +
+    '</div><div class="column">' + right.map((section, i) => sectionHtml(section, i === 0)).join('') + '</div></div>' +
     '<footer class="foot"><span>Only people with a designated role who enter the park and need a vehicle pass. Dotted lines are for writing in.</span>' +
     '<span>Barton Warnock Visitor Center &middot; FM 170</span></footer></main></body></html>';
 

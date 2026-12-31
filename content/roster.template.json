@@ -1,10 +1,10 @@
 {
   "_instructions": [
     "Blank template. Copy to content/roster.local.json and fill in that copy, then run: bun run roster",
-    "Include only people with a designated role who enter the park and need a car pass. Set exclude to true to omit a row, or remove a radio/admin row.",
-    "To list more than one person or vehicle for a sweep, duplicate its sweep entry. For a station, replace the station object with an array of entries. Add radio/admin entries to their arrays.",
+    "Include only people with a designated role who enter the park and need a car pass. Set exclude to true to omit a row, or remove a venue/admin row.",
+    "To list more than one person or vehicle for a sweep, duplicate its sweep entry. For a station, replace the station object with an array of entries. Add venue/admin entries to their arrays.",
     "Sweep contacts match the segment name, so renumbering preserves assignments. Keep phone numbers and plates as strings.",
-    "Station keys follow content/stations.json. Whit Roy (station 3) is also known as The Mines.",
+    "Station keys follow content/stations.json.",
     "Never put real names, phone numbers, or vehicle plates in this committed template. Keep content/roster.local.json and roster-private/ out of git.",
     "Use bun run roster --template to build a separate blank PDF even when local data exists."
   ],
@@ -168,7 +168,7 @@
       "notes": ""
     }
   },
-  "radio": [
+  "venue": [
     {
       "role": "Sauceda",
       "name": "",
@@ -178,6 +178,34 @@
     },
     {
       "role": "Barton Warnock",
+      "name": "",
+      "phone": "",
+      "plate": "",
+      "notes": ""
+    },
+    {
+      "role": "Park liaison (TPWD)",
+      "name": "",
+      "phone": "",
+      "plate": "",
+      "notes": ""
+    },
+    {
+      "role": "Big Bend National Park",
+      "name": "",
+      "phone": "",
+      "plate": "",
+      "notes": ""
+    },
+    {
+      "role": "Presidio County",
+      "name": "",
+      "phone": "",
+      "plate": "",
+      "notes": ""
+    },
+    {
+      "role": "Brewster County",
       "name": "",
       "phone": "",
       "plate": "",
@@ -194,13 +222,6 @@
     },
     {
       "role": "Medical",
-      "name": "",
-      "phone": "",
-      "plate": "",
-      "notes": ""
-    },
-    {
-      "role": "Park liaison (TPWD)",
       "name": "",
       "phone": "",
       "plate": "",
@@ -240,16 +261,18 @@
       "phone": "",
       "plate": "",
       "notes": ""
-    },
+    }
+  ],
+  "blankRows": [
     {
-      "role": "Other",
+      "role": "",
       "name": "",
       "phone": "",
       "plate": "",
       "notes": ""
     },
     {
-      "role": "Other",
+      "role": "",
       "name": "",
       "phone": "",
       "plate": "",
