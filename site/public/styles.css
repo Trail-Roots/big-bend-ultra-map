@@ -1052,6 +1052,16 @@ svg.mainmap g.sweeplayer g.swbadge[data-state="pending"] > rect,svg.mainmap g.sw
 svg.mainmap .swbadge .sweep-closed,svg.mainmap .swbadge .sweep-waiting{display:none}
 svg.mainmap .swbadge[data-state="closed"] .sweep-closed,svg.mainmap .swbadge[data-state="pending"] .sweep-waiting{display:inline}
 
+/* Closed aid stations in Volunteer (Flow) mode. */
+.station-closed{display:none;pointer-events:none;opacity:1}
+@media screen{
+ html.sweepview svg.mainmap g.marker[data-station-state="closed"] > .station-original,
+ html.sweepview svg.mainmap g.stlabel[data-station-state="closed"],
+ html.sweepview #pb-prof > svg.profile g.pcall g.marker[data-station-state="closed"] > .station-original{opacity:.6}
+ html.sweepview svg.mainmap g.marker[data-station-state="closed"] > .station-closed,
+ html.sweepview #pb-prof > svg.profile g.pcall g.marker[data-station-state="closed"] > .station-closed{display:inline;opacity:1}
+}
+
 /* Flow view: runner charts above the segment list. Keep the elevation chart laid out to preserve the panel footprint. */
 #pb-cal .flow-segments{display:none}
 @media screen{

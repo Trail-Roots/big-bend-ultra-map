@@ -1,3 +1,4 @@
+import { cutMin } from './timeline';
 import { regionData } from './regional';
 import { sweepLayer } from './sweeplayer';
 import path from 'node:path';
@@ -60,7 +61,31 @@ export function renderMain(c) {
   // stations
   for (const k of c.stations.order) {
     const s = c.stations.stations[k], [x, y] = V.p(s.lonlat);
-    add('stations', `<g class="stpick" data-station="${esc(k)}">` + station(x, y, k, s.spectator, k === 'S/F' ? { s: 2900, fs: 34, colors: col } : { colors: col }) /* web: opens the lightbox (coords link there); PDF: internal link to the station page */ + '</g>');
+    // A station closes at its latest cutoff across every race. Start entries are not cutoffs.
+    const closingTimes: number[] = [];
+    for (const visits of Object.values(c.cutoffs ?? {}) as any[]) {
+      if (!visits?.length) continue;
+      const start = cutMin(String(visits[0].cutoff ?? ''));
+      for (let i = 1; i < visits.length; i++) {
+        const q = visits[i];
+        if (String(q.station) !== String(k)) continue;
+        let at = cutMin(String(q.cutoff ?? ''));
+        if (at === null) continue;
+        if (start !== null && at < start) at += 1440;
+        closingTimes.push(at);
+      }
+    }
+    // Each incoming leg runs from the previous station to this station, including time spent here.
+    const legs: Record<string, number[][]> = {};
+    for (const [race, visits] of Object.entries(c.cutoffs ?? {}) as [string, any][]) {
+      if (!Array.isArray(visits)) continue;
+      for (let i = 1; i < visits.length; i++) {
+        if (String(visits[i].station) !== String(k)) continue;
+        (legs[race] ??= []).push([Number(visits[i - 1].mile), Number(visits[i].mile)]);
+      }
+    }
+    const closing = closingTimes.length ? ' data-station-close="' + Math.max(...closingTimes) + '" data-station-legs="' + esc(JSON.stringify(legs)) + '"' : '';
+    add('stations', `<g class="stpick" data-station="${esc(k)}"${closing}>` + station(x, y, k, s.spectator, k === 'S/F' ? { s: 2900, fs: 34, colors: col } : { colors: col }) /* web: opens the lightbox (coords link there); PDF: internal link to the station page */ + '</g>');
   }
   // POIs
   for (const f of c.pois.features) if (f.geometry.type === 'Point') { const [x, y] = V.p(f.geometry.coordinates); add('pois', gmapLink(f.geometry.coordinates, f.properties.name ?? 'Point of interest', poiDot(x, y))); }

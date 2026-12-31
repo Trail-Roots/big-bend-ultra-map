@@ -224,6 +224,81 @@ if (hdEl && prof) {
     if (!sweepRoutes.has(code)) sweepRoutes.set(code, []);
     sweepRoutes.get(code)!.push(e);
   });
+  // Aid stations close at their final cutoff across all races, independently of the visible race filters.
+  const stationClosures = new Map<string, number>();
+  main.querySelectorAll<SVGGElement>('g.stpick[data-station]').forEach(g => {
+    if (g.dataset.stationClose !== undefined) stationClosures.set(g.dataset.station!, +g.dataset.stationClose);
+  });
+  const closedTemplate = main.querySelector<SVGGElement>('g.sweeplayer g.swbadge > g.sweep-closed');
+  const stationLegs = new Map<string, Record<string, number[][]>>();
+  main.querySelectorAll<SVGGElement>('g.stpick[data-station]').forEach(g => {
+    if (g.dataset.stationLegs) stationLegs.set(g.dataset.station!, JSON.parse(g.dataset.stationLegs));
+  });
+  const setStationClosed = (g: SVGElement, closed: boolean) => {
+    if (closed) { if (g.dataset.stationState !== 'closed') g.dataset.stationState = 'closed'; }
+    else if (g.dataset.stationState !== undefined) delete g.dataset.stationState;
+  };
+  const updateStations = (t: number) => {
+    // Like segments, stations wait for runners who were here or approaching when the final cutoff passed.
+    const waitingStations = new Set<string>();
+    if (t >= 0) for (const [st, at] of stationClosures) {
+      if (t + 1e-6 < at) continue;
+      const legs = stationLegs.get(st) ?? {};
+      for (const d of dots2) {
+        const own = legs[d.k];
+        if (!own) continue;
+        const C = TM.courses[d.k], f = (t - C.start - d.o) / d.T;
+        if (f < 0 || f > 1) continue;
+        const mile = effAt(d.cv, f);
+        if (d.stop >= 0 && mile >= d.stop) continue;
+        const atCutoff = (at - C.start - d.o) / d.T;
+        if (atCutoff < 0 || atCutoff > 1) continue;
+        const startMile = effAt(d.cv, atCutoff);
+        if (d.stop >= 0 && startMile >= d.stop) continue;
+        // The previous station belongs to that station; this leg includes dwelling at its destination.
+        if (own.some(([from, to]) => startMile > from && startMile <= to && mile > from && mile <= to)) {
+          waitingStations.add(st);
+          break;
+        }
+      }
+    }
+    const closed = (st: string) => {
+      const at = stationClosures.get(st);
+      return t >= 0 && at !== undefined && t + 1e-6 >= at && !waitingStations.has(st);
+    };
+    const markers = [
+      ...main.querySelectorAll<SVGGraphicsElement>('g.stpick[data-station] g.marker'),
+      ...document.querySelectorAll<SVGGraphicsElement>('#pb-prof > svg.profile g.pcall[data-st] g.marker')
+    ];
+    for (const marker of markers) {
+      const st = marker.closest('g.pcall')?.getAttribute('data-st') ?? marker.getAttribute('data-station') ?? '';
+      const isClosed = closed(st);
+      if (isClosed && closedTemplate && !marker.querySelector(':scope > .station-closed')) {
+        const badge = closedTemplate.cloneNode(true) as SVGGElement;
+        const circle = badge.querySelector('circle')!;
+        const dot = marker.querySelector<SVGUseElement>('use[href="#mk-dot"]');
+        const scale = +((dot?.getAttribute('transform') || '').match(/scale\(([-\d.]+)\)/)?.[1] ?? 1);
+        const d = Math.sqrt(2000) / 2 * .95 * scale;
+        const wrapper = document.createElementNS('http://www.w3.org/2000/svg', 'g');
+        wrapper.setAttribute('class', 'station-closed');
+        wrapper.setAttribute('aria-hidden', 'true');
+        let transform = 'translate(' + (d - +circle.getAttribute('cx')!) + ' ' + (-d - +circle.getAttribute('cy')!) + ')';
+        if (marker.closest('g.pcall')) {
+          // Profile station markers are smaller; keep the closed badge in the same proportion.
+          transform = 'translate(' + d + ' ' + (-d) + ') scale(' + scale + ') translate(' + (-(+circle.getAttribute('cx')!)) + ' ' + (-(+circle.getAttribute('cy')!)) + ')';
+        }
+        wrapper.setAttribute('transform', transform);
+        wrapper.appendChild(badge);
+        for (const child of marker.children) child.classList.add('station-original');
+        marker.appendChild(wrapper);
+      }
+      setStationClosed(marker, isClosed);
+    }
+    main.querySelectorAll<SVGElement>('g.stlabel[data-station]').forEach(label => {
+      setStationClosed(label, closed(label.dataset.station!));
+    });
+  };
+
   const updateSweeps = (t: number) => {
     const waiting = new Set<string>();
     const due = new Set<string>();
@@ -246,6 +321,7 @@ if (hdEl && prof) {
         }
       }
     }
+    updateStations(t);
     for (const [code, label] of sweepLabels) {
       const open = label.dataset.openAt;
       const state = t < 0 ? 'open' : due.has(code) && !waiting.has(code) ? 'closed' : open !== undefined && t + 1e-6 < +open ? 'pending' : 'open';
@@ -263,6 +339,7 @@ if (hdEl && prof) {
       }
     }
   };
+  document.querySelector('#pb-prof > svg.profile')?.addEventListener('profilescale', () => { updateStations(tShown); });
   let tShown = -1, hovY = -1; // hovY: pointer y in the timeline (−1 = auto-play: time only)
   const pc = (mpm: number) => { const v = Math.round(mpm * 60); return `${Math.floor(v / 60)}:${String(v % 60).padStart(2, '0')}`; };
   // next cutoff after t for course k (optionally at one station): [mile, minutes after start, station]
