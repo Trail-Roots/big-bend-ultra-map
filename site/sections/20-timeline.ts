@@ -18,9 +18,9 @@ const NOTICES = `<p class="tow-notice" style="border-left:4px solid #c4161c;back
 export function renderViews(c: Ctx) {
   // web copies sized to fill the views box exactly: 'd' (>560 px wide; box aspect 1.634, fixed by the sheet geometry) and 'n' (phones, portrait);
   // an inline script keeps only the one for this screen BEFORE app.js runs / first paint (no layout shift); ids suffixed, shared symbols untouched
-  const copy = (sfx: string, opt: { w?: number; ar: number }) => { const t0 = renderTimeline(c, opt), own = new Set([...t0.matchAll(/id="([^"]+)"/g)].map((m) => m[1]));
+  const copy = (sfx: string, opt: { w?: number; ar: number; compact?: boolean }) => { const t0 = renderTimeline(c, opt), own = new Set([...t0.matchAll(/id="([^"]+)"/g)].map((m) => m[1]));
     return t0.replace(/id="([^"]+)"/g, `id="$1-${sfx}"`).replace(/url\(#([^)]+)\)/g, (m, id) => own.has(id) ? `url(#${id}-${sfx})` : m).replace(/href="#([^"]+)"/g, (m, id) => own.has(id) ? `href="#${id}-${sfx}"` : m); };
-  const tlw = `<div class="vw-tlv vw-tl-d">${copy('wd', { ar: VW_AR_D })}</div><div class="vw-tlv vw-tl-n">${copy('wn', { w: 560, ar: VW_AR_N })}</div><script>(function(){var n=matchMedia('(max-width:560px)').matches,r=document.querySelector(n?'.vw-tl-d':'.vw-tl-n');r&&r.remove()})()</script>`;
+  const tlw = `<div class="vw-tlv vw-tl-d">${copy('wd', { ar: VW_AR_D, compact: true })}</div><div class="vw-tlv vw-tl-n">${copy('wn', { w: 560, ar: VW_AR_N, compact: true })}</div><script>(function(){var n=matchMedia('(max-width:560px)').matches,r=document.querySelector(n?'.vw-tl-d':'.vw-tl-n');r&&r.remove()})()</script>`;
   return `<div class="vw" data-view="cal">
   <div class="vw-pane vw-cal on" id="vw-cal">${renderCalendar(c)}</div>
   <div class="ui vw-pane vw-tl" id="vw-tl"><div class="vw-tlbox">${tlw}</div></div>

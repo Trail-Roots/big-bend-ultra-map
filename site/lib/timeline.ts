@@ -11,18 +11,20 @@ export const clock = (m: number, short = true) => {
 export const cutMin = (t: string) => { const m = t.match(/^(\d+):(\d\d) (AM|PM)$/); if (!m) return null; return (Number(m[1]) % 12 + (m[3] === 'PM' ? 12 : 0)) * 60 + Number(m[2]); };
 
 /** opt (web views only): render at a given width (user units) and aspect so the chart fills its box exactly; print uses the sheet geometry */
-export function renderTimeline(c: Ctx, opt?: { w?: number; ar: number }) {
-  const T = c.timeline, st = c.layout.strips, W = opt?.w ?? st.w * SHEET.w, H = opt ? W / opt.ar : 5 * st.rh * SHEET.h, col = c.colors, ink = col.ink;
+export function renderTimeline(c: Ctx, opt?: { w?: number; ar: number; compact?: boolean }) {
+  const T = c.timeline, st = c.layout.strips, W = opt?.w ?? st.w * SHEET.w, H = opt ? (opt.compact ? (opt.w ? 428 : 302) : W / opt.ar) : 5 * st.rh * SHEET.h, col = c.colors, ink = col.ink;
+  // Compact geometry is for the web view only; print retains its original chart.
+  const compact = !!opt?.compact, narrow = compact && !!opt?.w;
   const [t0, t1] = T.window, LX = 2, RX = W - 8, X = (t: number) => LX + ((t - t0) / (t1 - t0)) * (RX - LX);
-  const AX = 34, SH = 24, TR = 24, order: string[] = c.courses.order, sts: string[] = c.stations.order, PADL = 14; void PADL;
+  const AX = compact ? 25 : 34, SH = 24, TR = 24, order: string[] = c.courses.order, sts: string[] = c.stations.order, PADL = 14; void PADL;
   const SUNR = 22; // sunrise/sunset row, at the bottom, under the temperature row 
   // web views (opt): the spare height is shared by the heat-map rows and the stacked chart (print keeps the fixed sizes)
-  const CR = opt ? Math.max(22, Math.min(60, (H - 50 - (AX + 4 + 44 + TR + SUNR + SH + 70) - c.stations.order.length * 36) * 0.45 / order.length + 22)) : 22;
-  const VOL = order.length * CR + SH; // stacked runners-on-course chart block
-  const CAPH = 44, GAPV = 70; // caption + breathing space above the heat map, and between heat map and stacked chart
-  const SR = Math.min(opt ? 64 : 36, (H - 50 - (AX + 4 + CAPH + TR + SUNR + VOL + GAPV)) / sts.length); // station rows shrink to keep the footer inside the fixed strip height
+  const CR = compact ? (narrow ? 18 : 11) : opt ? Math.max(22, Math.min(60, (H - 50 - (AX + 4 + 44 + TR + SUNR + SH + 70) - c.stations.order.length * 36) * 0.45 / order.length + 22)) : 22;
+  const VOL = order.length * CR + (compact ? (narrow ? 28 : 22) : SH); // stacked runners-on-course chart block
+  const CAPH = compact ? 23 : 44, GAPV = compact ? 5 : 70; // caption + breathing space above the heat map, and between heat map and stacked chart
+  const SR = compact ? (narrow ? 30 : 19) : Math.min(opt ? 64 : 36, (H - 50 - (AX + 4 + CAPH + TR + SUNR + VOL + GAPV)) / sts.length); // station rows shrink to keep the footer inside the fixed strip height
   // order top -> bottom: hour axis, temperatures, aid-station heat map rows, runners-on-course volume chart
-  const sTop = AX + 4 + CAPH, vTop = sTop + sts.length * SR + GAPV, bottom = vTop + VOL - 6;
+  const sTop = AX + 4 + CAPH, vTop = sTop + sts.length * SR + GAPV, bottom = compact ? H - (narrow ? 46 : 43) : vTop + VOL - 6;
   let s = `<rect width="${f1(W)}" height="${f1(H)}" fill="#fff"/>`;
   // sky: night / civil twilight / daylight
   const sun = T.sun, d17 = sun.jan17, d18 = sun.jan18;
@@ -38,18 +40,18 @@ export function renderTimeline(c: Ctx, opt?: { w?: number; ar: number }) {
   for (let t = Math.ceil(t0 / 60) * 60; t <= t1; t += 60) {
     const x = X(t), major = t % 120 === 0;
     s += `<path d="M${f1(x)},${AX}V${f1(bottom)}" stroke="${major ? '#d4d4d4' : '#ececec'}" stroke-width="1"/>`;
-    if (major && t % 1440 !== 120 && t % 1440 !== 240 /* no "2a" / "4a" tick labels */) s += `<text x="${f1(x)}" y="${AX - 10}" font-size="16.5" text-anchor="${x < 24 ? "start" : "middle"}" fill="${ink}">${t % 1440 === 0 ? '12a' : clock(t)}</text>`;
+    if (major && t % 1440 !== 120 && t % 1440 !== 240 /* no "2a" / "4a" tick labels */) s += `<text x="${f1(x)}" y="${compact ? 18 : AX - 10}" font-size="16.5" text-anchor="${x < 24 ? "start" : "middle"}" fill="${ink}">${t % 1440 === 0 ? '12a' : clock(t)}</text>`;
   }
-  if (t1 > 1440) s += `<text x="${f1(X(1440) + 4)}" y="${AX - 10}" font-size="15" fill="${col.mute}" dx="22">Mon</text>`;
-  s += `<text x="${f1(LX + 4)}" y="${AX - 10}" font-size="15" fill="${col.mute}">Sun</text>`; // day label at the start end, same style as "Mon"
+  if (t1 > 1440) s += `<text x="${f1(X(1440) + 4)}" y="${compact ? 18 : AX - 10}" font-size="15" fill="${col.mute}" dx="22">Mon</text>`;
+  s += `<text x="${f1(LX + 4)}" y="${compact ? 18 : AX - 10}" font-size="15" fill="${col.mute}">Sun</text>`; // day label at the start end, same style as "Mon"
   // sunrise / sunset markers
-  const sunMark = (t: number, lab: string) => { const x = X(t), y = bottom + 6 + TR + 17, up = lab === 'Sunrise'; let rays = ''; for (let i = 0; i < 5; i++) { const a = Math.PI * (i / 4); rays += `M${f1(x + Math.cos(a) * 9)},${f1(y - Math.sin(a) * 9)}L${f1(x + Math.cos(a) * 13)},${f1(y - Math.sin(a) * 13)}`; } return `<path d="M${f1(x)},${AX}V${f1(bottom)}" stroke="#d08a1e" stroke-width="2" stroke-dasharray="6 4"/><g class="sun"><title>${lab} ${clock(t, false)}</title><path d="M${f1(x - 7)},${f1(y)}a7,7 0 0 1 14,0z" fill="#f2a93b"/><path d="${rays}" stroke="#f2a93b" stroke-width="2" stroke-linecap="round"/><path d="M${f1(x - 14)},${f1(y)}h28" stroke="#a86a10" stroke-width="1.5"/><text x="${f1(x + 17 + 74 > RX ? x - 17 : x + 17)}" text-anchor="${x + 17 + 74 > RX ? 'end' : 'start'}" y="${f1(y)}" font-size="17" font-weight="700" fill="#a86a10" stroke="#fff" stroke-width="4" paint-order="stroke">${up ? '↑' : '↓'}${clock(t, false)}</text></g>`; };
+  const sunMark = (t: number, lab: string) => { const x = X(t), y = bottom + 6 + TR + (compact ? (narrow ? 10 : 6) : 17), up = lab === 'Sunrise'; let rays = ''; for (let i = 0; i < 5; i++) { const a = Math.PI * (i / 4); rays += `M${f1(x + Math.cos(a) * 9)},${f1(y - Math.sin(a) * 9)}L${f1(x + Math.cos(a) * 13)},${f1(y - Math.sin(a) * 13)}`; } return `<path d="M${f1(x)},${AX}V${f1(bottom)}" stroke="#d08a1e" stroke-width="2" stroke-dasharray="6 4"/><g class="sun"><title>${lab} ${clock(t, false)}</title><path d="M${f1(x - 7)},${f1(y)}a7,7 0 0 1 14,0z" fill="#f2a93b"/><path d="${rays}" stroke="#f2a93b" stroke-width="2" stroke-linecap="round"/><path d="M${f1(x - 14)},${f1(y)}h28" stroke="#a86a10" stroke-width="1.5"/><text x="${f1(x + 17 + 74 > RX ? x - 17 : x + 17)}" text-anchor="${x + 17 + 74 > RX ? 'end' : 'start'}" y="${f1(y)}" font-size="17" font-weight="700" fill="#a86a10" stroke="#fff" stroke-width="4" paint-order="stroke">${up ? '↑' : '↓'}${clock(t, false)}</text></g>`; };
   s += sunMark(d17.sunrise, 'Sunrise') + sunMark(d17.sunset, 'Sunset');
   // build overlap check: sunrise / sunset labels (icon + ~74 px of text) must not collide with each other
   { const box = (tt: number) => { const x = X(tt), e = x + 17 + 74 > RX; return e ? [x - 17 - 74, x + 14] : [x - 14, x + 17 + 74]; }, A = box(d17.sunrise), B = box(d17.sunset);
     if (A[1] > B[0] && B[1] > A[0]) throw new Error('[timeline] sunrise and sunset labels overlap'); }
   {
-    const B = T.bin_min, n = T.courses[order[0]].on_course.length, top = vTop + 30, base = bottom, hgt = base - top;
+    const B = T.bin_min, n = T.courses[order[0]].on_course.length, top = vTop + (compact ? 25 : 30), base = bottom, hgt = base - top;
     // time grid: 15-min bin centres plus an explicit zero anchor just before each gun and the gun itself, so every band is exactly 0
     // until its race starts and rises vertically at the gun (no linear ramp back to the previous bin centre). Straight segments, no smoothing.
     const cen = (i: number) => t0 + (i + 0.5) * B, EPS = 0.01;
@@ -79,12 +81,12 @@ export function renderTimeline(c: Ctx, opt?: { w?: number; ar: number }) {
     console.log(`timeline: every race band is 0 until its gun (${ts.length} samples, gun anchors)`);
     s += bands + tops;
     // subdued captions: above the heat map and above the stacked chart
-    s += `<text class="tlcap" x="${f1(LX + 4)}" y="${f1(sTop - 9)}" font-size="15" fill="${col.mute}" fill-opacity=".8">Runners at aid stations</text><text class="tlcap" x="${f1(LX + 4)}" y="${f1(vTop + 8)}" font-size="15" fill="${col.mute}" fill-opacity=".8">Runners on course</text>`;
+    s += `<text class="tlcap" x="${f1(LX + 4)}" y="${f1(sTop - 9)}" font-size="15" fill="${col.mute}" fill-opacity=".8">Runners at aid stations</text><text class="tlcap" x="${f1(LX + 4)}" y="${f1(vTop + (compact ? 19 : 8))}" font-size="15" fill="${col.mute}" fill-opacity=".8">Runners on course</text>`;
     s += `<script type="application/json" class="tldata">${JSON.stringify({ xs: xs.map((x) => +x.toFixed(1)), v: Object.fromEntries(order.map((k) => [k, ts.map((tt) => +valAt(k, tt).toFixed(2))])), base, hgt })}</script>`;
   }
   // temperatures: median of every past race day (sources/curated/race-temps.json) under each 2-hour tick; range in the tooltip
-  s += tempRow(X, t0, t1, bottom + 6 + TR - 7, col.mute); // temperatures + sunrise/sunset rows at the bottom, below the chart
-  s += heatRows(c, { X, LX, RX, sTop, SR, sts, races: order, t0, t1 });
+  s += tempRow(X, t0, t1, bottom + (compact ? 17 : 6 + TR - 7), col.mute); // temperatures + sunrise/sunset rows at the bottom, below the chart
+  s += heatRows(c, { X, LX, RX, sTop, SR, sts, races: order, t0, t1, compact });
   s += `<g class="tlcursor" style="display:none;pointer-events:none"><path d="M0,${AX}V${f1(bottom)}" stroke="#111" stroke-width="1.5" stroke-dasharray="4 3"/><g class="tip"><rect class="tlbox" fill="#fff" fill-opacity=".94" stroke="#bbb" rx="4"/><text class="tlread" font-size="17" font-weight="700"></text></g></g>`;
   return `<svg class="strips timeline" data-t0="${t0}" data-t1="${t1}" data-lx="${LX}" data-stop="${f1(sTop)}" data-sr="${f1(SR)}" data-sbot="${f1(sTop + sts.length * SR)}" data-stations="${sts.join(',')}" data-rx="${f1(RX)}" viewBox="0 0 ${f1(W)} ${f1(H)}" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Volunteer: runners on course and at aid stations by time of day">${s}</svg>`;
 }
@@ -104,7 +106,7 @@ function tempRow(X: (t: number) => number, t0: number, t1: number, y: number, mu
 }
 /** multi-step heat ramp (cream -> amber -> red -> deep red), v in 0..1; sqrt-scaled by the caller so quiet stations still read */
 export const heat = (v: number) => { const S = [[255, 244, 222], [247, 182, 92], [214, 72, 40], [140, 18, 18], [74, 8, 8]], x = Math.min(1, Math.max(0, v)) * (S.length - 1), i = Math.min(S.length - 2, Math.floor(x)), f = x - i; return 'rgb(' + S[i].map((a, j) => Math.round(a + (S[i + 1][j] - a) * f)).join(',') + ')'; };
-type HO = { X: (t: number) => number; LX: number; RX: number; sTop: number; SR: number; sts: string[]; races: string[]; t0: number; t1: number; only?: string; gmaxFrom?: string[]; series?: number[]; title?: string };
+type HO = { X: (t: number) => number; LX: number; RX: number; sTop: number; SR: number; sts: string[]; races: string[]; t0: number; t1: number; only?: string; gmaxFrom?: string[]; series?: number[]; title?: string; compact?: boolean };
 /** aid-station heat map rows: modelled people per 15 min (S/F on its own scale, aid stations share one), cutoff marks per race confined to the row */
 /** SINGLE SOURCE for every heat map (page 1, race pages, station lightbox / print, finish row): per-station runners per 15-min bin,
  *  bin i covers [T.window[0] + i*bin, +bin). Every renderer places bin i at that absolute time, on the same race-day axis (T.window). */
@@ -126,9 +128,9 @@ export function heatRows(c: Ctx, o: HO) {
   let s = '';
   sts.forEach((k, r) => {
     const sf = k === 'S/F', v15 = series(k) ?? [], maxP = Math.max(1, ...v15), y0 = sTop + r * SR, name = sf ? 'Start / Finish' : T.stations[k]?.name ?? c.stations.stations[k].name;
-    const ms = Math.min(950, (SR - 6) ** 2 / 1.8), mr = Math.sqrt(ms * 1.8) / 2;
+    const ms = Math.min(950, (SR - (o.compact ? 3 : 6)) ** 2 / 1.8), mr = Math.sqrt(ms * 1.8) / 2;
     let g = o.title ? `<title>${esc(o.title)}</title>` : sf ? `<title>Start / Finish shaded on its own scale (peak ${Math.round(maxP)} people); aid stations share one scale</title>` : '';
-    v15.forEach((v: number, i: number) => { const tb = T.window[0] + i * B; if (!v || tb < t0 || tb >= t1) return; const x = X(tb); /* absolute bin time (SSOT axis) */ g += `<rect class="hc" data-i="${i}" x="${f1(x)}" y="${f1(y0 + 4)}" width="${f1(X(tb + B) - X(tb) + 0.3)}" height="${f1(SR - 8)}" fill="#333" fill-opacity="${(0.06 + 0.9 * Math.sqrt(Math.min(1, v / maxP))).toFixed(2)}"/>`; });
+    v15.forEach((v: number, i: number) => { const tb = T.window[0] + i * B; if (!v || tb < t0 || tb >= t1) return; const x = X(tb); /* absolute bin time (SSOT axis) */ g += `<rect class="hc" data-i="${i}" x="${f1(x)}" y="${f1(y0 + (o.compact ? 1.5 : 4))}" width="${f1(X(tb + B) - X(tb) + 0.3)}" height="${f1(SR - (o.compact ? 3 : 8))}" fill="#333" fill-opacity="${(0.06 + 0.9 * Math.sqrt(Math.min(1, v / maxP))).toFixed(2)}"/>`; });
     // cutoffs: a thick bar in the race colour with white diagonal "barrier" slashes (no outline), confined to this row; races sharing a station + time split the row
     const cm = new Map<number, string[]>();
     for (const kk of order) { const C = T.courses[kk]; for (const q of C.passes) { if (q.station !== k || q.mile === 0) continue; const tm = cutMin(q.cutoff); if (tm == null) continue; const t = tm < C.start ? tm + 1440 : tm; if (t >= t0 && t <= t1) (cm.get(t) ?? cm.set(t, []).get(t)!).push(kk); } }
