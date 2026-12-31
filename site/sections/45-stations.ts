@@ -160,7 +160,7 @@ function longCut(t: string, k: string): string {
 }
 /** One source for web and PDF station visit lines: mileage first, then the cutoff when there is one. */
 export function stationVisitText(mile: string, cutoff?: string): string {
-  const at = 'At mile ' + mile;
+  const at = 'at mile ' + mile;
   return cutoff && cutoff !== 'TBD' ? at + ' (cutoff ' + cutoff + ')' : at;
 }
 /** one station's detail block: the web lightbox template body, or (print) the same block (photo / placeholder and coordinates link included) */
