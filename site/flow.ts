@@ -263,27 +263,35 @@ export function applyFlowView(on: boolean) {
       if (target.closest('g.pcall, .plegend, g.fj')) return null;
       const p = new DOMPoint(e.clientX, e.clientY).matrixTransform(ctm.inverse());
       const pr = hdProfile;
+      const vb = prof!.viewBox.baseVal;
+      const top = Math.max(0, vb.y);
+      if (p.x < 0 || p.x > pr.W || p.y < top || p.y > pr.H) return null;
       const mile = pr.x[0] + p.x / pr.W * (pr.x[1] - pr.x[0]);
-      const named = target.closest<SVGElement>('g.flowprof .fseglab[data-seg]');
-      let code: string | null = named?.getAttribute('data-seg') ?? null;
-      if (!code && target.closest('.f20klab')) code = '2B';
-      if (!code) {
-        const scale = Math.hypot(ctm.a, ctm.b) || 1, tolerance = e.pointerType === 'mouse' ? 10 : 16;
-        let best = Infinity, branchBest = Infinity, branchCode: string | null = null;
-        for (const line of lines()) {
-          const pts = line.pts;
-          for (let i = 1; i < pts.length; i++) {
-            const [ax, ay] = pts[i - 1], [bx, by] = pts[i];
-            const dx = bx - ax, dy = by - ay, l = dx * dx + dy * dy;
-            if ((p.x - Math.max(ax, bx)) * scale > tolerance || (Math.min(ax, bx) - p.x) * scale > tolerance) continue;
-            const t = l ? Math.max(0, Math.min(1, ((p.x - ax) * dx + (p.y - ay) * dy) / l)) : 0;
-            const d = Math.hypot(p.x - ax - t * dx, p.y - ay - t * dy) * scale;
-            if (line.branch) { if (d < branchBest) { branchBest = d; branchCode = line.code; } }
-            else if (d < best) { best = d; code = line.code; }
+      // Every height in the plot selects the segment at this horizontal mile position.
+      // Leave a boundary for the following segment, except at the end of the course.
+      const next = FP.passes.findIndex(q => mile >= q[1] && mile < q[2]);
+      let code: string | null = null, best = Infinity;
+      for (const line of lines()) {
+        const pts = line.pts;
+        for (let i = 1; i < pts.length; i++) {
+          const [ax, ay] = pts[i - 1], [bx, by] = pts[i];
+          if (p.x < Math.min(ax, bx) || p.x > Math.max(ax, bx)) continue;
+          if (!line.branch && next >= 0 && line.code !== FP.passes[next][0]) {
+            // At a shared boundary, prefer the segment that starts there.
+            continue;
           }
+          const y = bx === ax ? (Math.max(Math.min(p.y, Math.max(ay, by)), Math.min(ay, by))) : ay + (by - ay) * (p.x - ax) / (bx - ax);
+          const d = Math.abs(p.y - y);
+          if (d < best) { best = d; code = line.code; }
         }
-        if (branchCode && branchBest <= tolerance && branchBest <= best + 1) { code = branchCode; best = branchBest; }
-        if (best > tolerance) code = null;
+      }
+      if (!code) {
+        // The rounded pass boundaries can differ by a fraction from the drawn coordinates.
+        if (next >= 0) code = FP.passes[next][0];
+        else {
+          const last = FP.passes[FP.passes.length - 1];
+          if (last && mile === last[2]) code = last[0];
+        }
       }
       if (!code || !FP.segs[code]) return null;
       return { code, mile, x: p.x, y: p.y };
