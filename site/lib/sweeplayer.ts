@@ -45,16 +45,16 @@ const BADGE_POS: Record<string, { t: number; dx: number; dy: number; leader?: bo
   '1A': { t: 0.48, dx: 18,  dy: -6,  leader: true },
   '2A': { t: 0.62, dx: 36.5,  dy: -30.6,  leader: true },
   '3A': { t: 0.50, dx: -28, dy: -5,  leader: true },
-  '4B': { t: 0.233418, dx: 34.7,  dy: -20.3,  leader: true },
-  '4C': { t: 0.50, dx: 0,   dy: -23, leader: true },
-  '4D': { t: 0.50, dx: -25, dy: 0,   leader: true },
+  '4A': { t: 0.233418, dx: 34.7,  dy: -20.3,  leader: true },
+  '4B': { t: 0.50, dx: 0,   dy: -23, leader: true },
+  '4C': { t: 0.50, dx: -25, dy: 0,   leader: true },
   '6A': { t: 0.52, dx: 46.4,  dy: 37.3,  leader: true },
   '6B': { t: 0.45, dx: 27,  dy: 8,   leader: true },
   '5A': { t: 0.52, dx: 19,  dy: -5,  leader: true },
   '5B': { t: 0.78, dx: -23, dy: 0,   leader: true },
-  '4A': { t: 0.50, dx: -20, dy: 0,   leader: true },
+  '5D': { t: 0.50, dx: -20, dy: 0,   leader: true },
   '5C': { t: 0.45, dx: -23, dy: 0,   leader: true },
-  '4E': { t: 0.58098, dx: -21, dy: 4,   leader: true },
+  '4D': { t: 0.58098, dx: -21, dy: 4,   leader: true },
   '2B': { t: 0.62, dx: -22, dy: -3,  leader: true },
   '2C': { t: 0.42, dx: 6,   dy: 23,  leader: true },
 };
@@ -215,8 +215,6 @@ export function sweepLayer(c: any, V: any, access: string): string {
     tierOpenings.set(tier, { station, at });
   }
   const openingFor = (code: string) => {
-    // 4A (Fresno Canyon Rd North) keeps opening with tier 5, when Righthand Shutup opens.
-    if (code === '4A' && tierOpenings.has(5)) return tierOpenings.get(5)!;
     const m = code.match(/^(\d+)[A-Z]+$/);
     const opening = m ? tierOpenings.get(Number(m[1])) : undefined;
     if (opening) return opening;
