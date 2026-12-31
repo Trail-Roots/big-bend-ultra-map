@@ -1,3 +1,4 @@
+import { intermediateMapCss } from "./lib/intermediate-map-css";
 // Static build (Bun): reads /content, stacks every site/sections/*.ts module into one page (dist/index.html), bundles site/app.ts.
 import fs from 'node:fs';
 import { icon } from './lib/icons';
@@ -96,6 +97,7 @@ fs.writeFileSync(path.join(D, 'index.html'), html);
 console.log('index.html', (html.length / 1024).toFixed(0) + ' KB,', sections.length, 'sections:', sections.map((s) => s.meta.id).join(', '));
 fs.cpSync(path.join(here, 'public'), D, { recursive: true });
 { const { CALENDAR_SUBSCRIBE_CSS } = await import('./lib/calendar-subscribe'); fs.appendFileSync(path.join(D, 'styles.css'), '\n/* Shared calendar subscription buttons */\n' + CALENDAR_SUBSCRIBE_CSS + '\n'); }
+fs.appendFileSync(path.join(D, "styles.css"), String.fromCharCode(10) + intermediateMapCss(fs.readFileSync(path.join(here, "public","styles.css"), "utf8")));
 // web: regional layer of the main map (lazy-loaded by zoom.ts when zooming out past the default frame)
 { const { regionFrag } = await import('./lib/regional'); const { viewProjection, SHEET } = await import('./lib/util'); const fig = ctx.layout.views.main.fig, W = fig[2] * SHEET.w, H = fig[3] * SHEET.h, V = viewProjection(ctx.layout.views.main, W, H), rb = ((html.match(/data-rbox="([^"]+)"/) || [])[1] || '').split(' ').map(Number), kmin = rb[4];
   if (!kmin) throw new Error('[regional] svg.mainmap data-rbox missing'); fs.writeFileSync(path.join(D, 'region.svg'), regionFrag(ctx, V.p, rb, W, H)); }

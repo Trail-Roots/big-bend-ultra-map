@@ -90,10 +90,36 @@ export function render(c: Ctx) {
     + 'html.sweepview body .sec-map .pg1 #pb-prof' + fixed(p1s.find(([id]) => id === 'pb-prof')![1])
     + 'html.sweepview body .sec-map .pg1 #pb-cal' + growing(calBox)
     + '}';
-  return `<style>${css}${fullListCss}</style>
+  // Screen only: remove printed-paper margins and use the actual available window height.
+  const gm = geom(p1s[0][1]);
+  const contentRight = Math.max(...p1s.map(([, q]) => geom(q).left + geom(q).width));
+  const contentWidth = contentRight - gm.left;
+  const fitScale = 100 / contentWidth;
+  const fx = (n: number) => ((n - gm.left) * fitScale).toFixed(4) + '%';
+  const fy = (n: number) => ((n - gm.top) * LETTER.w / LETTER.h * fitScale).toFixed(4) + 'cqw';
+  const fl = (n: number) => (n * fitScale).toFixed(4) + '%';
+  const fh = (n: number) => (n * LETTER.w / LETTER.h * fitScale).toFixed(4) + 'cqw';
+  const FD = 'html body .sec-map .sheet > .pg1 ';
+  const fitRatio = gm.height * LETTER.w / LETTER.h / contentWidth;
+  const fitCss = '@media screen and (min-width:1001px){'
+    + 'html body .sec-map .sheet{display:flex;flex-direction:column;align-items:center;padding-top:6px;padding-left:8px;padding-right:8px;max-width:none}'
+    + FD.trim() + '{display:flow-root;position:relative;flex:none;aspect-ratio:auto;height:auto;min-height:' + fh(gm.height) + ';container-type:inline-size;background:#fff;width:var(--map-fit-width,100%);max-width:100%}'
+    + p1s.filter(([id]) => id !== 'pb-cal').map(([id, q]) => { const g = geom(q); return FD + '#' + id + '{position:absolute;margin:0;left:' + fx(g.left) + ';top:' + fy(g.top) + ';width:' + fl(g.width) + ';height:' + fh(g.height) + '}'; }).join('')
+    + (() => { const g = geom(calBox); return 'html:not(.sweepview) body .sec-map .sheet > .pg1 #pb-cal,html.sweepview body .sec-map .sheet > .pg1 #pb-cal{position:relative;left:auto;top:auto;width:' + fl(g.width) + ';margin:' + fy(g.top) + ' 0 0 ' + fx(g.left) + ';height:auto;max-height:none;min-height:' + fh(gm.top + gm.height - g.top) + ';overflow:visible}'; })()
+    + FD + '#pb-hdr{display:flex;justify-content:space-between;align-items:flex-start;gap:1cqw}'
+    + FD + '#pb-hdr h1{font-size:' + (1.6 * fitScale) + 'cqw}'
+    + FD + '#pb-hdr .subtitle{font-size:' + fitScale + 'cqw}'
+    + FD + '#pb-hdr .notice{font-size:' + (.78 * fitScale) + 'cqw;padding:.5cqw .7cqw;line-height:1.35}'
+    + FD + '#pb-main svg.mainmap{width:100%!important;height:100%!important;max-width:none!important;max-height:none!important;min-height:0!important;min-width:0;margin:0;box-shadow:none}'
+    + FD + '#pb-prof > svg.profile{width:100%!important;height:100%!important;max-width:none!important;max-height:none!important;min-height:0!important;min-width:0;margin:0;box-shadow:none}'
+    + 'html.sweepview body .sec-map .sheet > .pg1 #pb-prof > svg.profile{height:auto!important;position:absolute;inset:0 auto auto 0}'
+    + 'html.sweepview body .sec-map .sheet > .pg1 #pb-prof{height:auto;max-height:none;overflow:visible}'
+    + 'html.sweepview body .sec-map .sheet > .pg1 #pb-prof > svg.profile{position:absolute;inset:0 auto auto 0}'
+    + '}';
+  return `<style>${css}${fullListCss}${fitCss}</style>
 
 <div class="sheet">
-  <div class="pg1">
+  <div class="pg1" data-fit-ratio="${fitRatio.toFixed(8)}">
   <section class="main" id="pb-main">${mainSvg}</section>
   <div class="charts">
     <header class="hdr" id="pb-hdr">
