@@ -191,7 +191,7 @@ export function sweepLayer(c: any, V: any, access: string): string {
   const tierOpenings = new Map<number, { station: string; at: number | null }>();
   const tiers = new Set<number>((fc.features as any[]).map(f => Number(f.properties.code.match(/^(\d+)[A-Z]+$/)?.[1])).filter(Number.isInteger));
   for (const tier of tiers) {
-    // Tiers 5 and 6 open together, when Righthand Shutup opens.
+    // Tier 6 opens when Righthand Shutup opens. Tier 5 opens when Paso al Solitario opens.
     const target = course.findIndex(q => String(q.station) === String(tier === 6 ? 5 : tier));
     let station = '';
     if (tier === 1) station = course[0] ? String(course[0].station) : '';
@@ -199,6 +199,8 @@ export function sweepLayer(c: any, V: any, access: string): string {
       // Contrabando is visited on the 100K return. Tier 2 still opens with Waterhole (tier 1's target).
       const waterhole = course.find(q => String(q.station) === '1');
       station = waterhole ? String(waterhole.station) : '';
+    } else if (tier === 5) {
+      station = target >= 0 ? String(course[target].station) : '';
     } else {
       for (let i = target - 1; i >= 0; i--) {
         if (String(course[i].station) !== String(tier)) { station = String(course[i].station); break; }
