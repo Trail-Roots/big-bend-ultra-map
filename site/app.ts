@@ -585,6 +585,48 @@ function syncNavToggles() {
     el.setAttribute('aria-checked', String(on));
     el.tabIndex = on ? 0 : -1;
   }
+  positionNavPill();
+}
+let navPillActive: HTMLElement | null = null;
+let navPillHidden = false;
+function positionNavPill() {
+  const group = document.querySelector<HTMLElement>('.topnav .navsegments');
+  const pill = group?.querySelector<HTMLElement>(':scope > .nav-toggle-pill');
+  const active = group?.querySelector<HTMLElement>(':scope > a.nav-toggle-on');
+  if (!group || !pill || !active) return;
+  const g = group.getBoundingClientRect(), a = active.getBoundingClientRect();
+  if (!g.width || !g.height || !a.width) { navPillHidden = true; return; }
+  const scale = group.offsetWidth && Math.abs(g.width - group.offsetWidth) > 1 ? g.width / group.offsetWidth : 1;
+  const left = (a.left - g.left) / scale - group.clientLeft + (parseFloat(getComputedStyle(active).borderLeftWidth) || 0) + 2;
+  const width = a.width / scale - (parseFloat(getComputedStyle(active).borderLeftWidth) || 0) - (parseFloat(getComputedStyle(active).borderRightWidth) || 0) - 4;
+  const l = left + 'px', w = width + 'px';
+  if (pill.style.left === l && pill.style.width === w) { navPillActive = active; navPillHidden = false; return; }
+  const changed = navPillActive !== null && navPillActive !== active && !navPillHidden;
+  const moving = !navPillHidden && pill.getAnimations().some(animation => animation.playState === 'running');
+  navPillHidden = false;
+  if (!changed && !moving) {
+    pill.style.transition = 'none';
+    pill.style.left = l;
+    pill.style.width = w;
+    void pill.offsetWidth;
+    pill.style.removeProperty('transition');
+  } else {
+    pill.style.left = l;
+    pill.style.width = w;
+  }
+  navPillActive = active;
+}
+{ const group = document.querySelector<HTMLElement>('.topnav .navsegments');
+  if (group) {
+    positionNavPill();
+    const observer = new ResizeObserver(() => positionNavPill());
+    observer.observe(group);
+    group.querySelectorAll(':scope > a').forEach(a => observer.observe(a));
+    // The current-page marker changes after the view switches and can change the toggle's width.
+    new MutationObserver(() => positionNavPill()).observe(group, { subtree: true, attributes: true, attributeFilter: ['class', 'aria-current'] });
+    const nav = document.querySelector('.topnav');
+    if (nav) new MutationObserver(() => positionNavPill()).observe(nav, { attributes: true, attributeFilter: ['class'] });
+  }
 }
 /** Flow view: the main map shows the volunteer sweep segments (same colours and codes as the PDF page). */
 function setSweepView(on: boolean) {

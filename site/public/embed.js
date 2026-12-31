@@ -196,14 +196,82 @@
         a.removeAttribute('download');
       }
     });
+    var oldGroup = old && old.querySelector('.navsegments');
+    var newGroup = n.querySelector('.navsegments');
+    var oldPill = oldGroup && oldGroup.querySelector('.nav-toggle-pill');
+    var newPill = newGroup && newGroup.querySelector('.nav-toggle-pill');
+    var win = doc.defaultView, previousToggle = null;
+    if (oldPill && newPill && win && !win.matchMedia('(prefers-reduced-motion: reduce)').matches) {
+      var oldOptions = Array.prototype.slice.call(oldGroup.querySelectorAll(':scope > a'));
+      var newOptions = Array.prototype.slice.call(newGroup.querySelectorAll(':scope > a'));
+      var oldActive = oldOptions.findIndex(function(a){return a.classList.contains('nav-toggle-on');});
+      var newActive = newOptions.findIndex(function(a){return a.classList.contains('nav-toggle-on');});
+      var continuing = [oldPill].concat(oldOptions).some(function(e){
+        return e.getAnimations && e.getAnimations().some(function(a){return a.playState === 'running' || a.pending;});
+      });
+      if (oldActive !== newActive || continuing) {
+        var remaining = 200;
+        if (oldActive === newActive) {
+          var running = [oldPill].concat(oldOptions).flatMap(function(e){return e.getAnimations ? e.getAnimations() : [];});
+          var rests = running.map(function(a){
+            var duration = a.effect && a.effect.getTiming().duration;
+            return typeof duration === 'number' && typeof a.currentTime === 'number' ? Math.max(0,duration-a.currentTime) : 0;
+          });
+          remaining = Math.max.apply(null,[0].concat(rests));
+        }
+        previousToggle = {
+          left: win.getComputedStyle(oldPill).left,
+          width: win.getComputedStyle(oldPill).width,
+          colors: oldOptions.map(function(a){return win.getComputedStyle(a).color;}),
+          duration: remaining
+        };
+      }
+    }
     if (old) old.replaceWith(n); else doc.body.appendChild(n);
+    if (newGroup) mirrorToggleSize(newGroup);
+    if (previousToggle && previousToggle.duration > 0) {
+      var timing = {duration:previousToggle.duration,easing:'ease'};
+      var np = win.getComputedStyle(newPill);
+      if (np.left !== previousToggle.left || np.width !== previousToggle.width) {
+        newPill.animate([
+          {left:previousToggle.left,width:previousToggle.width},
+          {left:np.left,width:np.width}
+        ],timing);
+      }
+      Array.prototype.forEach.call(newGroup.querySelectorAll(':scope > a'),function(a,i){
+        var color=win.getComputedStyle(a).color;
+        if(previousToggle.colors[i] && previousToggle.colors[i]!==color) {
+          a.animate([{color:previousToggle.colors[i]},{color:color}],timing);
+        }
+      });
+    }
     if (focused >= 0) { var focus = n.querySelectorAll('a,button')[focused]; if (focus) focus.focus({preventScroll:true}); }
     mirrorSize();
+  }
+  function mirrorToggleSize(group) {
+    var pill=group && group.querySelector('.nav-toggle-pill');
+    var active=group && group.querySelector(':scope > a.nav-toggle-on');
+    if(!pill || !active)return;
+    var g=group.getBoundingClientRect(),a=active.getBoundingClientRect();
+    if(!g.width || !g.height || !a.width)return;
+    var win=group.ownerDocument.defaultView,cs=win.getComputedStyle(active);
+    var scale=group.offsetWidth&&Math.abs(g.width-group.offsetWidth)>1?g.width/group.offsetWidth:1;
+    var bl=parseFloat(cs.borderLeftWidth)||0,br=parseFloat(cs.borderRightWidth)||0;
+    var left=((a.left-g.left)/scale-group.clientLeft+bl+2)+'px';
+    var width=(a.width/scale-bl-br-4)+'px';
+    if(pill.style.left!==left || pill.style.width!==width){
+      var transition=pill.style.transition;
+      pill.style.transition='none';
+      pill.style.left=left;pill.style.width=width;
+      void pill.offsetWidth;
+      pill.style.transition=transition;
+    }
   }
   function mirrorSize() {
     if (!mirror) return;
     var doc = mirror.contentDocument, n = doc && doc.querySelector('.topnav');
     if (!n) return;
+    mirrorToggleSize(n.querySelector('.navsegments'));
     var r = n.getBoundingClientRect(), bottom = r.bottom;
     if (n.classList.contains('menu-open')) {
       var menu = n.querySelector('.sitenav');

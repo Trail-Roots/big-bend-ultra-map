@@ -1094,10 +1094,17 @@ svg.mainmap .swbadge[data-state="closed"] .sweep-closed,svg.mainmap .swbadge[dat
   html body .topnav .navtoggles a + a{border-left:1px solid transparent}
   html body .topnav .navtoggles a:hover{background:#e9e9e9;color:#454545}
   html body .topnav .navtoggles a.nav-toggle-on,html body .topnav .navtoggles a.nav-toggle-on:hover{background:transparent;color:#2a2a2a;box-shadow:none}
-  html body .topnav .navsegments a.nav-toggle-on::before{content:"";position:absolute;inset:2px;border-radius:999px;background:#fff;box-shadow:0 1px 3px rgba(0,0,0,.16),0 0 1px rgba(0,0,0,.08);pointer-events:none;z-index:-1}
+  html body .topnav .navsegments{position:relative;isolation:isolate}
+  html body .topnav .navsegments > .nav-toggle-pill{position:absolute;top:2px;bottom:2px;left:2px;height:calc(100% - 4px);width:calc(50% - 4px);border-radius:999px;background:#fff;box-shadow:0 1px 3px rgba(0,0,0,.16),0 0 1px rgba(0,0,0,.08);pointer-events:none;z-index:-1;transition:left 200ms ease,width 200ms ease}
+  html body .topnav .navtoggles .navsegments > a{transition:color 200ms ease}
   html body .topnav .navtoggles a:focus-visible{outline:2px solid #777;outline-offset:-3px}
   html body .topnav .navtoggles a.nav-toggle-on:focus-visible{outline-color:#666}
 }
+@media screen and (prefers-reduced-motion:reduce){
+  html body .topnav .navsegments > .nav-toggle-pill,
+  html body .topnav .navtoggles .navsegments > a{transition:none}
+}
+@media print{html body .topnav .navsegments > .nav-toggle-pill{display:none}}
 @media screen and (max-width:739px){
   .topnav .navtoggles{display:flex;flex-direction:column;align-items:stretch;gap:0;margin:0 0 6px;padding:0;border:0}
   .topnav .navsegments{display:grid;width:100%}
