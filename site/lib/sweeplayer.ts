@@ -4,7 +4,7 @@ import path from 'node:path';
 import { googleMapsUrl } from '../../scripts/lib/canonical-points';
 import { viewProjection, esc, f1 } from './util';
 import { cutMin } from './timeline';
-import { orderedTraversal } from './ordered-traversal';
+import { sweepCourseTraversals } from './sweep-closures';
 
 type P = [number, number];
 type SegLine = { a: P; b: P; code: string };
@@ -128,61 +128,7 @@ export function sweepLayer(c: any, V: any, access: string): string {
   const Vs = viewProjection({ x: [vx0, vx1], y: [y0, y1] }, MAP_W, MAP_H);
   const k = V.ppm / Vs.ppm; // main-map units per sweep-page unit
   let leaders = '', badges = '', dots = '', mask = '';
-  const courses: Record<string, Record<string, number[][]>> = {};
-  const returnCourses: Record<string, Record<string, number[][]>> = {};
-
-  // Map each course used by the runner simulation to the sweep segments it traverses.
-  // Multiple passes (out-and-back) remain separate intervals.
-  for (const k of c.courses.order as string[]) {
-    const f = c.courseGeo[k].features[0], mi: number[] = f.properties.mi;
-    const pts: P[] = f.geometry.coordinates.map(V.p);
-    const own: Record<string, number[][]> = courses[k] = {};
-    // Sample between vertices as well so long interpolation intervals are represented.
-    let active = '', start = 0, last = 0;
-    const lines: SegLine[] = [];
-    for (const sf of fc.features) {
-      const ss: P[] = sf.geometry.coordinates.map(V.p);
-      for (let i = 1; i < ss.length; i++) lines.push({ a: ss[i - 1], b: ss[i], code: sf.properties.code });
-    }
-    const find = nearest(lines);
-    const samples: { m: number; code: string }[] = [];
-    for (let i = 1; i < pts.length; i++) {
-      const len = Math.hypot(pts[i][0] - pts[i - 1][0], pts[i][1] - pts[i - 1][1]);
-      const n = Math.max(1, Math.ceil(len / 6));
-      for (let j = 0; j < n; j++) {
-        const t = (j + .5) / n;
-        samples.push({ m: mi[i - 1] + (mi[i] - mi[i - 1]) * j / n, code: find(lerp(pts[i - 1], pts[i], t), 16)?.code ?? '' });
-      }
-    }
-    samples.push({ m: mi[mi.length - 1], code: '' });
-    for (const s of samples) {
-      if (s.code !== active) {
-        if (active) (own[active] ??= []).push([+start.toFixed(3), +s.m.toFixed(3)]);
-        active = s.code; start = s.m;
-      }
-      last = s.m;
-    }
-    void last;
-    // Remove tiny junction crossings and join small gaps caused by differing GPS traces.
-    for (const code of Object.keys(own)) {
-      const joined: number[][] = [];
-      for (const r of own[code]) {
-        const prev = joined[joined.length - 1];
-        if (prev && r[0] - prev[1] <= .12) prev[1] = r[1];
-        else joined.push([...r]);
-      }
-      own[code] = joined.filter(r => r[1] - r[0] >= .1);
-      if (!own[code].length) delete own[code];
-    }
-    for (const sf of fc.features) {
-      if (sf.properties.traversal !== 'forward-from-start') continue;
-      // Closures must also wait for runners returning along the same physical segment.
-      (returnCourses[k] ??= {})[sf.properties.code] = [...(own[sf.properties.code] ?? [])];
-      const matched = orderedTraversal(f.geometry.coordinates, mi, sf.geometry.coordinates);
-      if (matched.length) own[sf.properties.code] = matched;
-      else delete own[sf.properties.code];
-    }
-  }
+  const { courses, returnCourses } = sweepCourseTraversals(c, V, fc);
 
   // Opening times follow the sweep release, independently of the displayed segment code.
   const course: any[] = [...(c.cutoffs['100K'] ?? [])].sort((a: any, b: any) => a.mile - b.mile);

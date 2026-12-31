@@ -2,6 +2,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { buildCanonicalPoints, haversine as hav } from './lib/canonical-points';
+import { addSegmentClosedTimes } from '../site/lib/sweep-closures';
 const ROOT = path.resolve(import.meta.dir, '..');
 const rd = (p: string) => JSON.parse(fs.readFileSync(path.join(ROOT, p), 'utf8'));
 const tracks: Record<string, number[][]> = {};
@@ -78,6 +79,7 @@ const features = def.segments.map((s: any) => {
   }
   return { type: 'Feature', properties: { ...props, runs }, geometry: { type: 'LineString', coordinates } };
 });
+addSegmentClosedTimes(ROOT, features, sweepReleaseOverrides);
 const breaks = def.breaks.map((b: any) => ({ ...b, coordinates: b.canonical ? [...point(b.canonical).coordinates] : resolve([b.course, b.index]) }));
 const pois = def.pois.map((p: any) => ({ name: point(p.canonical).name, canonical: p.canonical, coordinates: [...point(p.canonical).coordinates] }));
 const total = +(Math.round(features.reduce((sum: number, f: any) => sum + f.properties.miles, 0) * 100) / 100).toFixed(2);

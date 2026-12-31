@@ -441,6 +441,7 @@ const rowsHtml = segs.map((f: any, idx: number) => {
     <td class="c-mi">${p.miles.toFixed(2)}</td>
     <td class="c-type">${segmentPathPattern(p).svg}${esc(pathLabel(p))}</td>
     <td class="c-time">${esc(p.sweep)}</td>
+    <td class="c-time c-closed">${esc(p.closed)}</td>
   </tr>`;
 }).join('\n');
 
@@ -564,6 +565,8 @@ const css = `  .swpage, .swpage *{ box-sizing: border-box; margin: 0; padding: 0
   .swpage.vB .c-mi{ width: 25pt; padding-right: 2pt; }
   .swpage.vB .c-type{ width: 130pt; padding-left: 5pt; padding-right: 2pt; font-size: 6.7pt; white-space: nowrap; }
   .swpage.vB .c-time{ width: 61pt; padding-left: 4pt; padding-right: 5pt; white-space: nowrap; }
+  .swpage.vB table:has(.c-closed) .c-time{ width: 44pt; }
+  .swpage.vB table:has(.c-closed) .c-type{ width: 90pt; }
   .swpage.vB .ep{ white-space: nowrap; }
 .swpage .map-cap{ flex-direction: column; align-items: flex-start; justify-content: flex-start; gap: 2pt; white-space: nowrap; }
 .swpage .rule{ white-space: nowrap; }
@@ -602,6 +605,7 @@ const body = `  <div class="sheet">
             <th class="c-mi">Mi</th>
             <th class="c-type">Path Type</th>
             <th class="c-time">Sweep</th>
+            <th class="c-time c-closed">Closed</th>
           </tr>
         </thead>
         <tbody>
