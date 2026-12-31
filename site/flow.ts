@@ -14,7 +14,7 @@ function swapRoutes(svg: SVGSVGElement) {
 export function restoreStationMap(svg: SVGSVGElement) {
   if (svg.querySelector('g.layer[data-layer="access"].flow-routes')) swapRoutes(svg);
   svg.querySelectorAll('[mask="url(#sweep-route-mask)"]').forEach(e => e.removeAttribute('mask'));
-  svg.querySelectorAll('g.sweeproutes, g.sweeplayer, #sweep-route-mask, #sweep-course-data, g.profile-highlight').forEach(e => e.remove());
+  svg.querySelectorAll('g.sweeproutes, g.sweeplayer, #sweep-route-mask, #sweep-course-data, #sweep-return-data, g.profile-highlight').forEach(e => e.remove());
 }
 
 function maskRoads(svg: SVGSVGElement, on: boolean) {

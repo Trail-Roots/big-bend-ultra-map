@@ -212,8 +212,16 @@ if (hdEl && prof) {
     const g = el('g', { style: 'display:none;pointer-events:none' + (dupLead.has(bi) ? '' : ';opacity:.22') /* course-record marker faded, unless the leader IS the course record (same runner) */ }, dotLayer) as SVGGElement; el('circle', { fill: 'none', stroke: '#111' }, g); el('circle', { fill: 'none', stroke: HD.courses[k].color }, g); el('circle', { fill: HD.courses[k].color, stroke: '#fff' }, g); recDot[k] = g;
   }
   // Segment states come directly from the clock and simulated runner positions.
-  // Only runners physically on this segment at its sweep time can keep it open after that time.
   const sweepMap: Record<string, Record<string, number[][]>> = JSON.parse(main.querySelector('#sweep-course-data')?.textContent || '{}');
+  // The rolling shutdown starts at the Righthand Shutup outbound cutoff. These segments wait
+  // for every runner's final pass, including runners who have not reached that pass yet.
+  const rollingSegments = new Set(['1A', '2A', '2B', '2C', '3A', '4A', '4B', '4C', '4D']);
+  const rollingMap: Record<string, Record<string, number[][]>> = structuredClone(sweepMap);
+  const returnMap: Record<string, Record<string, number[][]>> = JSON.parse(main.querySelector('#sweep-return-data')?.textContent || '{}');
+  for (const [k, own] of Object.entries(returnMap)) for (const [code, intervals] of Object.entries(own)) {
+    const target = ((rollingMap[k] ??= {})[code] ??= []);
+    target.push(...intervals);
+  }
   const sweepLabels = new Map<string, SVGElement>();
   main.querySelectorAll<SVGElement>('g.sweeplayer g.swbadge').forEach(e => sweepLabels.set(e.dataset.sweepSeg!, e));
   const sweepLeaders = new Map<string, SVGElement>();
@@ -305,12 +313,18 @@ if (hdEl && prof) {
     if (t >= 0) for (const [code, label] of sweepLabels) if (t + 1e-6 >= +label.dataset.sweepAt!) due.add(code);
     if (due.size) for (const d of dots2) {
       const C = TM.courses[d.k], f = (t - C.start - d.o) / d.T;
-      if (f < 0 || f > 1) continue;
+      if (f > 1) continue;
       const mile = effAt(d.cv, f);
       if (d.stop >= 0 && mile >= d.stop) continue; // dropped at a cutoff
       const own = sweepMap[d.k]; if (!own) continue;
       for (const code of due) {
         if (waiting.has(code)) continue;
+        if (rollingSegments.has(code)) {
+          if ((rollingMap[d.k]?.[code] ?? []).some(([from, to]) => mile < to && (d.stop < 0 || d.stop > from))) waiting.add(code);
+          continue;
+        }
+        // Earlier segments keep their existing rule: wait only for runners present at the sweep time.
+        if (f < 0) continue;
         const cutoff = +sweepLabels.get(code)!.dataset.sweepAt!;
         const atCutoff = (cutoff - C.start - d.o) / d.T;
         if (atCutoff < 0 || atCutoff > 1) continue;

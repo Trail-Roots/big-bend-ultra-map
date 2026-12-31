@@ -129,6 +129,7 @@ export function sweepLayer(c: any, V: any, access: string): string {
   const k = V.ppm / Vs.ppm; // main-map units per sweep-page unit
   let leaders = '', badges = '', dots = '', mask = '';
   const courses: Record<string, Record<string, number[][]>> = {};
+  const returnCourses: Record<string, Record<string, number[][]>> = {};
 
   // Map each course used by the runner simulation to the sweep segments it traverses.
   // Multiple passes (out-and-back) remain separate intervals.
@@ -175,6 +176,8 @@ export function sweepLayer(c: any, V: any, access: string): string {
     }
     for (const sf of fc.features) {
       if (sf.properties.traversal !== 'forward-from-start') continue;
+      // Closures must also wait for runners returning along the same physical segment.
+      (returnCourses[k] ??= {})[sf.properties.code] = [...(own[sf.properties.code] ?? [])];
       const matched = orderedTraversal(f.geometry.coordinates, mi, sf.geometry.coordinates);
       if (matched.length) own[sf.properties.code] = matched;
       else delete own[sf.properties.code];
@@ -273,5 +276,6 @@ export function sweepLayer(c: any, V: any, access: string): string {
     '<rect x="' + -far + '" y="' + -far + '" width="' + 2 * far + '" height="' + 2 * far + '" fill="#fff"/>' + mask + '</mask></defs>';
   return defs + '<g class="sweeproutes" style="display:none">' + flowRoutes(c, V, fc, access) + '</g>' +
     '<metadata id="sweep-course-data">' + esc(JSON.stringify(courses)) + '</metadata>' +
+    '<metadata id="sweep-return-data">' + esc(JSON.stringify(returnCourses)) + '</metadata>' +
     '<g class="sweeplayer" aria-label="Volunteer sweep segments" style="display:none;pointer-events:none">' + leaders + dots + badges + '</g>';
 }
