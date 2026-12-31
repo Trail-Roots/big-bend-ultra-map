@@ -1129,3 +1129,14 @@ svg.profile g.flowprof text{font-family:"DejaVu Sans",system-ui,sans-serif}
 svg.profile g.flowprof{pointer-events:none}
 svg.profile g.pbody > .fseg-copy{display:none}
 @media screen{html.sweepview #pb-prof > svg.profile g.pbody > .fseg-copy{display:inline}}
+/* Flow elevation profile (preview v2): only 100K station markers; clickable segment-transition points. */
+@media screen{html.sweepview #pb-prof svg.profile .fp-other{display:none}}
+svg.profile g.flowprof g.fj{pointer-events:all;cursor:pointer;outline:none}
+svg.profile g.flowprof g.fj circle.fj-hit{pointer-events:all}
+.fj-tip{position:fixed;z-index:1001;background:#fff;color:#222;border:1px solid #bbb;border-radius:4px;padding:5px 8px;font:12px/1.35 "DejaVu Sans",system-ui,sans-serif;box-shadow:0 1px 4px rgba(0,0,0,.15);max-width:calc(100vw - 12px)}
+.fj-tip[hidden]{display:none}
+.fj-tip .fj-name{font-weight:700}
+.fj-tip a.fj-link{display:inline-flex;align-items:center;gap:4px;white-space:nowrap;color:#1a4f8b;text-decoration:underline}
+svg.mainmap g.fj-pin.fj-flash circle:first-child{animation:fjflash 1.2s ease-out 2}
+@keyframes fjflash{0%{r:8;opacity:1}100%{r:34;opacity:0}}
+@media print{.fj-tip,svg.mainmap g.fj-pin{display:none}}

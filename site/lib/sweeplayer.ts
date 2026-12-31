@@ -50,10 +50,10 @@ const BADGE_POS: Record<string, { t: number; dx: number; dy: number; leader?: bo
   '4C': { t: 0.50, dx: -25, dy: 0,   leader: true },
   '5A': { t: 0.52, dx: 46.4,  dy: 37.3,  leader: true },
   '5B': { t: 0.45, dx: 27,  dy: 8,   leader: true },
-  '5C': { t: 0.52, dx: 19,  dy: -5,  leader: true },
-  '5D': { t: 0.78, dx: -23, dy: 0,   leader: true },
-  '5F': { t: 0.50, dx: -20, dy: 0,   leader: true },
-  '5E': { t: 0.45, dx: -23, dy: 0,   leader: true },
+  '6A': { t: 0.52, dx: 19,  dy: -5,  leader: true },
+  '6B': { t: 0.78, dx: -23, dy: 0,   leader: true },
+  '6D': { t: 0.50, dx: -20, dy: 0,   leader: true },
+  '6C': { t: 0.45, dx: -23, dy: 0,   leader: true },
   '4D': { t: 0.66, dx: -21, dy: 4,   leader: true },
   '2A': { t: 0.62, dx: -22, dy: -3,  leader: true },
   '2C': { t: 0.42, dx: 6,   dy: 23,  leader: true },
@@ -188,7 +188,8 @@ export function sweepLayer(c: any, V: any, access: string): string {
   const tierOpenings = new Map<number, { station: string; at: number | null }>();
   const tiers = new Set<number>((fc.features as any[]).map(f => Number(f.properties.code.match(/^(\d+)[A-Z]+$/)?.[1])).filter(Number.isInteger));
   for (const tier of tiers) {
-    const target = course.findIndex(q => String(q.station) === String(tier));
+    // Tier 6 (renumbered from 5C-5F) opens together with tier 5, when Righthand Shutup opens.
+    const target = course.findIndex(q => String(q.station) === String(tier === 6 ? 5 : tier));
     let station = '';
     if (tier === 1) station = course[0] ? String(course[0].station) : '';
     else if (tier === 2) {

@@ -168,3 +168,104 @@ export function applyFlowView(on: boolean) {
     mount();
   }
 }
+
+// Flow elevation profile: hide the station markers that belong only to other distances (only 100K markers stay).
+{
+  const prof = document.querySelector<SVGSVGElement>('svg.profile');
+  const body = prof?.querySelector<SVGGElement>('g.pbody');
+  const keep: [string, number][] = JSON.parse(document.getElementById('flowprofdata')?.textContent || '{}').st100 ?? [];
+  if (prof && body && keep.length) {
+    let busy = false;
+    const mark = () => {
+      if (busy) return;
+      busy = true;
+      let pending: Element[] = [];
+      for (const node of [...body.children]) {
+        if (node.matches('path.leader, circle[r="3"]')) { pending.push(node); continue; }
+        if (node.matches('g.pcall')) {
+          const st = (node as SVGGElement).dataset.st ?? '', mi = +((node as SVGGElement).dataset.mi ?? NaN);
+          const other = !keep.some(([s, m]) => s === st && Math.abs(m - mi) < 0.2);
+          node.classList.toggle('fp-other', other);
+          for (const e of pending) e.classList.toggle('fp-other', other);
+        }
+        pending = [];
+      }
+      busy = false;
+    };
+    new MutationObserver(mark).observe(body, { childList: true });
+    mark();
+  }
+}
+
+// Flow elevation profile: click or tap a segment-transition point to locate it on the main map and offer its Google Maps link.
+{
+  const prof = document.querySelector<SVGSVGElement>('svg.profile');
+  const FP = JSON.parse(document.getElementById('flowprofdata')?.textContent || 'null') as null | { junctions: { name: string; mile: number; url: string; before: string; after: string; mapMile?: number }[] };
+  const main = document.querySelector<SVGSVGElement>('svg.mainmap');
+  if (prof && FP && main) {
+    const NS = 'http://www.w3.org/2000/svg';
+    const tip = document.createElement('div');
+    tip.className = 'fj-tip';
+    tip.hidden = true;
+    tip.setAttribute('role', 'dialog');
+    document.body.appendChild(tip);
+    let pin: SVGGElement | null = null;
+    const flow = () => document.documentElement.classList.contains('sweepview') && matchMedia('screen').matches;
+    const hide = () => { tip.hidden = true; if (pin) pin.style.display = 'none'; };
+    const locate = (mile: number) => {
+      const hd = JSON.parse(document.getElementById('hoverdata')?.textContent || '{}');
+      const s: number[][] = hd.courses?.['100K']?.s ?? [];
+      if (!s.length) return;
+      let best = s[0];
+      for (const q of s) if (Math.abs(q[0] - mile) < Math.abs(best[0] - mile)) best = q;
+      if (!pin) {
+        pin = document.createElementNS(NS, 'g') as SVGGElement;
+        pin.setAttribute('class', 'fj-pin');
+        pin.style.pointerEvents = 'none';
+        const ring = document.createElementNS(NS, 'circle');
+        ring.setAttribute('r', '16'); ring.setAttribute('fill', 'none'); ring.setAttribute('stroke', '#111'); ring.setAttribute('stroke-width', '3');
+        const dot = document.createElementNS(NS, 'circle');
+        dot.setAttribute('r', '6'); dot.setAttribute('fill', '#111'); dot.setAttribute('stroke', '#fff'); dot.setAttribute('stroke-width', '2');
+        pin.append(ring, dot);
+      }
+      (main.querySelector('g.zv') ?? main).appendChild(pin);
+      pin.setAttribute('transform', 'translate(' + best[2] + ' ' + best[3] + ')');
+      pin.style.display = '';
+      pin.classList.remove('fj-flash'); void (pin as unknown as HTMLElement).getBoundingClientRect(); pin.classList.add('fj-flash');
+    };
+    const open = (g: SVGGElement) => {
+      const j = FP.junctions[+g.dataset.j!];
+      if (!j) return;
+      const codes = [j.before, j.after].filter(Boolean).join(' → ');
+      tip.innerHTML = '';
+      const title = document.createElement('div');
+      title.className = 'fj-name';
+      title.textContent = j.name + (codes ? ' · ' + codes : '');
+      const link = document.createElement('a');
+      link.href = j.url; link.target = '_blank'; link.rel = 'noopener';
+      link.className = 'fj-link';
+      link.innerHTML = '<svg viewBox="0 0 16 16" width="11" height="11" aria-hidden="true"><path d="M8 15s5-5.1 5-9A5 5 0 0 0 3 6c0 3.9 5 9 5 9Z" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round"/><circle cx="8" cy="6" r="1.5" fill="currentColor"/></svg> Google Maps';
+      tip.append(title, link);
+      tip.hidden = false;
+      const r = g.getBoundingClientRect(), w = tip.offsetWidth, h = tip.offsetHeight;
+      tip.style.left = Math.min(Math.max(6, r.left + r.width / 2 - w / 2), innerWidth - w - 6) + 'px';
+      tip.style.top = (r.top - h - 8 >= 6 ? r.top - h - 8 : r.bottom + 8) + 'px';
+      locate(j.mapMile ?? j.mile);
+    };
+    let press: { x: number; y: number; g: SVGGElement | null } | null = null;
+    const fjOf = (t: EventTarget | null) => t instanceof Element ? t.closest<SVGGElement>('svg.profile g.fj') : null;
+    prof.addEventListener('pointerdown', e => { press = { x: e.clientX, y: e.clientY, g: fjOf(e.target) }; if (press.g && flow()) e.stopPropagation(); }, true);
+    prof.addEventListener('pointerup', e => {
+      const g = fjOf(e.target);
+      if (!press || !flow()) return;
+      const moved = Math.hypot(e.clientX - press.x, e.clientY - press.y) > 6;
+      if (g && press.g === g && !moved) { e.stopPropagation(); open(g); }
+      else if (!g && !tip.hidden && !moved) hide();
+      press = null;
+    }, true);
+    prof.addEventListener('keydown', e => { const g = fjOf(e.target); if (g && flow() && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); open(g); } });
+    document.addEventListener('pointerdown', e => { if (!tip.hidden && !(e.target instanceof Node && (tip.contains(e.target) || fjOf(e.target)))) hide(); }, true);
+    addEventListener('scroll', () => { if (!tip.hidden) hide(); }, true);
+    new MutationObserver(() => { if (!flow()) hide(); }).observe(document.documentElement, { attributes: true, attributeFilter: ['class'] });
+  }
+}

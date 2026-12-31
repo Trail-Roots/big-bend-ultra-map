@@ -90,7 +90,7 @@ if (hdEl && prof) {
   // Flow view shows only the 100K profile (coloured by sweep segment): its hover marks only the 100K.
   const flowProf = () => document.documentElement.classList.contains('sweepview') && matchMedia('screen').matches;
   const profRaceOn = (k: string) => flowProf() ? k === '100K' : raceOn(k);
-  const FP = JSON.parse(document.getElementById('flowprofdata')?.textContent || 'null') as null | { passes: [string, number, number][]; segs: Record<string, { name: string; miles: number; sweep: string; color: string }>; b2: null | { a: number; b: number; y0: number; y1: number } };
+  const FP = JSON.parse(document.getElementById('flowprofdata')?.textContent || 'null') as null | { passes: [string, number, number][]; segs: Record<string, { name: string; miles: number; sweep: string; color: string }>; b2: null | { pts: number[][]; split: number }; junctions: any[] };
   const all = () => [...Object.values(mains), ...Object.values(minis)];
   const glide = makeGlide(HD.courses, mains, minis, zoomOf); void all;
   const hide = () => { pg.style.display = 'none'; glide.clear(); };
@@ -129,15 +129,15 @@ if (hdEl && prof) {
     const rows: (Row & { bib?: string })[] = [...hits.map(({ c, v }) => ({ bib: (c as any).bib, b: `${v[0].toFixed(1)} mi`, l: nextStop(c, v[0]) })), ...extra];
     if (flowProf() && FP && !extra.length) {
       let code: string | null = null;
-      if (FP.b2 && py != null && py >= FP.b2.y0 && py <= FP.b2.y1 && mile >= FP.b2.a - 0.05 && mile <= FP.b2.b + 0.05) code = '2B';
+      if (FP.b2 && py != null && FP.b2.pts.some(([bx, by], i, pts) => { if (!i) return false; const [ax, ay] = pts[i - 1]; const dx = bx - ax, dy = by - ay, l = dx * dx + dy * dy; let t = l ? ((px - ax) * dx + (py - ay) * dy) / l : 0; t = Math.max(0, Math.min(1, t)); return Math.hypot(px - ax - t * dx, py - ay - t * dy) < 7; })) code = '2B';
       else { const ps = FP.passes.find((q, i) => mile >= q[1] && (mile < q[2] || i === FP.passes.length - 1)); code = ps ? ps[0] : null; }
       const sg = code ? FP.segs[code] : null;
       if (code && sg) rows.push({ b: code + ' ' + sg.name, l: sg.miles.toFixed(2) + ' mi · sweep ' + sg.sweep, c: sg.color });
     }
-    const LH = 26, lx = BW + 6;
+    const LH = 26, lx = flowProf() ? 0 : BW + 6; // Flow view: no race-distance badge, so no room reserved for it
     rich(lab as SVGTextElement, rows, LH, lx, undefined, 13);
     lab.setAttribute('text-anchor', 'start');
-    bibs.innerHTML = rows.filter((r) => r.bib).map((r, i) => `<g transform="translate(0 ${13 + i * LH - 7 - BH / 2})">${r.bib}</g>`).join('');
+    bibs.innerHTML = flowProf() ? '' : rows.filter((r) => r.bib).map((r, i) => `<g transform="translate(0 ${13 + i * LH - 7 - BH / 2})">${r.bib}</g>`).join('');
     const bb = (lab as SVGTextElement).getBBox(); bb.width += bb.x; bb.x = 0;
     box.setAttribute('x', String(bb.x - 5)); box.setAttribute('y', String(Math.min(bb.y, 13 - 7 - BH / 2) - 4)); box.setAttribute('width', String(bb.width + 10)); box.setAttribute('height', String(Math.max(bb.height, rows.length * LH) + 6));
     placeTip(prof, tipG, px, py ?? 20);
