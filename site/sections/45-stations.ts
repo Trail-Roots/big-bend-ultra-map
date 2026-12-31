@@ -157,10 +157,15 @@ function longCut(t: string, k: string): string {
   if (k === 'S/F' && (t === '1:00 AM' || /Jan 18/.test(t))) return '1:00 AM Mon';
   return t.replace(/, /g, ' ');
 }
+/** One source for web and PDF station visit lines: mileage first, then the cutoff when there is one. */
+export function stationVisitText(mile: string, cutoff?: string): string {
+  const at = 'At mile ' + mile;
+  return cutoff && cutoff !== 'TBD' ? at + ' (cutoff ' + cutoff + ')' : at;
+}
 /** one station's detail block: the web lightbox template body, or (print) the same block (photo / placeholder and coordinates link included) */
 export function stCard(c: Ctx, k: string, print = false) {
     const s = c.stations.stations[k], a = (amen as any)[k] ?? {}, LL = s.link_lonlat ?? s.lonlat, ll = `${LL[1].toFixed(6)},${LL[0].toFixed(6)}`, llTxt = `${LL[1].toFixed(5)}, ${LL[0].toFixed(5)}`; /* primary map link: ALWAYS coordinates, always visible (web + print) */
-    /* Timing: one sentence per event. Finish cutoffs at S/F say "finish cutoff" and the time; aid station cutoffs give the race, time and mile. */
+    /* Timing: one sentence per event. Finish cutoffs at S/F say "finish cutoff" and the time; aid station cutoffs give the race, mile and cutoff time. */
     const open = openFromHours(s.hours);
     const opens = open ? `<p class="st-opens"><span class="stc-dot stc-dot-g" aria-hidden="true"></span> Opens ${esc(open.long)}</p>` : '';
     const cuts = c.courses.order.flatMap((r) => c.cutoffs[r].map((x, i) => ({ x, i })).filter(({ x }) => x.station === k).map(({ x, i }, j) => {
@@ -174,8 +179,8 @@ export function stCard(c: Ctx, k: string, print = false) {
         : kind === 'cutoff' && finish
           ? `${race} finish cutoff ${esc(time)}`
           : kind === 'cutoff'
-            ? `${race} cutoff ${esc(time)} at mile ${esc(mile)}`
-            : `${race} at mile ${esc(mile)}`;
+            ? `${race} ${esc(stationVisitText(mile, time))}`
+            : `${race} ${esc(stationVisitText(mile))}`;
       // Righthand Shutup outbound rule: reuse the race calendar's wording (Erik, Dec 30 2026)
       const rhsEvent = k === '4' && r === '100K' && kind === 'cutoff' && j === 0 ? (c.calendar.events as any[]).find((e) => /\b100K Cutoff@Righthand Shutup Outbound/i.test(e.s)) : null;
       const rhsRule: string = rhsEvent ? (String(rhsEvent.d ?? '').split(/\n+|<br\s*\/?>/i).find((t: string) => t.trim().startsWith('Miss this cutoff and ')) ?? '').trim() : '';
