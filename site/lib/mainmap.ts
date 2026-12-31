@@ -84,7 +84,10 @@ export function renderMain(c) {
         (legs[race] ??= []).push([Number(visits[i - 1].mile), Number(visits[i].mile)]);
       }
     }
-    const closing = closingTimes.length ? ' data-station-close="' + Math.max(...closingTimes) + '" data-station-legs="' + esc(JSON.stringify(legs)) + '"' : '';
+    // Opening time from the station's listed hours (for example "5:45a - 11p").
+    const oh = String(s.hours ?? '').match(/^\s*(\d{1,2})(?::(\d\d))?\s*([ap])/i);
+    const opening = oh ? ' data-station-open="' + (((Number(oh[1]) % 12) + (oh[3].toLowerCase() === 'p' ? 12 : 0)) * 60 + Number(oh[2] ?? 0)) + '"' : '';
+    const closing = opening + (closingTimes.length ? ' data-station-close="' + Math.max(...closingTimes) + '" data-station-legs="' + esc(JSON.stringify(legs)) + '"' : '');
     add('stations', `<g class="stpick" data-station="${esc(k)}"${closing}>` + station(x, y, k, s.spectator, k === 'S/F' ? { s: 2900, fs: 34, colors: col } : { colors: col }) /* web: opens the lightbox (coords link there); PDF: internal link to the station page */ + '</g>');
   }
   // POIs
@@ -114,10 +117,13 @@ export function renderMain(c) {
   // logo: drawn LAST (above every layer, labels, markers and runner dots) with a white halo
   const logo = `<a href="https://trailroots.com/big-bend-ultra" target="_blank" rel="noopener"><image class="maplogo" filter="url(#logohalo)" href="logo_ink_crop.png" x="${f1(W * 0.08)}" y="${f1(H * (1 - 0.985))}" width="${f1(LOGO_PT)}" height="${f1(LOGO_PT * 776 / 730)}" preserveAspectRatio="xMidYMid meet"/></a>`;
   fur += legend(c, W, H);
-  const sweep = sweepLayer(c, V, g['access'] || '');
+  let sweep = sweepLayer(c, V, g['access'] || '');
+  // Runner-view fade copies sit directly above the course (access) layer, below the race bands and markers.
+  let runnerFades = '';
+  sweep = sweep.replace(/<!--runner-fades-->([\s\S]*?)<!--\/runner-fades-->/, (_m, inner) => { runnerFades = inner; return ''; });
   const order = ['region', 'topo', 'park', 'roads', 'access', 'courses', 'zoom', 'arrows', 'stations', 'pois', 'stationLabels', 'labels', 'dots'];
   const vis = Object.fromEntries(LAYERS.map(l => [l[0], l[2]]));
-  const grp = order.map(k => (k === 'dots' ? sweep : '') + `<g class="layer" data-layer="${k}"${(vis[k] === false) ? ' style="display:none"' : ''}>${g[k] || ''}</g>`).join('\n');
+  const grp = order.map(k => (k === 'dots' ? sweep : '') + (k === 'courses' ? runnerFades : '') + `<g class="layer" data-layer="${k}"${(vis[k] === false) ? ' style="display:none"' : ''}>${g[k] || ''}</g>`).join('\n');
   return `<svg class="mainmap" data-rbox="${regionData(c, V, W, H)}" viewBox="0 0 ${f1(W)} ${f1(H)}" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Big Bend Ultra main course map"><defs><filter id="logohalo" x="-10%" y="-10%" width="120%" height="120%"><feMorphology in="SourceAlpha" operator="dilate" radius="5" result="d"/><feFlood flood-color="#fff"/><feComposite in2="d" operator="in"/><feMerge><feMergeNode/><feMergeNode in="SourceGraphic"/></feMerge></filter><clipPath id="mclip"><rect width="${f1(W)}" height="${f1(H)}"/></clipPath></defs><rect width="${f1(W)}" height="${f1(H)}" fill="#fff"/><g clip-path="url(#mclip)"><g class="zv">${grp}</g></g>${fur}<rect width="${f1(W)}" height="${f1(H)}" fill="none" stroke="#000" stroke-width="1.6"/>${logo}</svg>`;
 }
 /** notched arrowhead (dart), centred on the route point and pointing along the route.

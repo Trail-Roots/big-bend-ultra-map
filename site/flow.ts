@@ -13,8 +13,9 @@ function swapRoutes(svg: SVGSVGElement) {
 /** Remove web-only Flow artwork from station-map copies, restoring the normal course. */
 export function restoreStationMap(svg: SVGSVGElement) {
   if (svg.querySelector('g.layer[data-layer="access"].flow-routes')) swapRoutes(svg);
-  svg.querySelectorAll('[mask="url(#sweep-route-mask)"]').forEach(e => e.removeAttribute('mask'));
-  svg.querySelectorAll('g.sweeproutes, g.sweeplayer, #sweep-route-mask, #sweep-course-data, #sweep-return-data, g.profile-highlight').forEach(e => e.remove());
+  svg.querySelectorAll('[mask="url(#sweep-route-mask)"], [mask="url(#runner-course-mask)"]').forEach(e => e.removeAttribute('mask'));
+  svg.querySelectorAll('g.sweeproutes, g.sweeplayer, #sweep-route-mask, #sweep-course-data, #sweep-return-data, g.profile-highlight, g.runnerfades, #runner-course-mask, mask[id^="runner-seg-"], g.station-closed, g.station-waiting').forEach(e => e.remove());
+  svg.querySelectorAll('[data-station-state]').forEach(e => e.removeAttribute('data-station-state'));
 }
 
 function maskRoads(svg: SVGSVGElement, on: boolean) {
