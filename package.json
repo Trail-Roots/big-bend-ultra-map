@@ -5,6 +5,7 @@
     "content": "bun scripts/content.ts && bun scripts/timeline.ts && bun scripts/segments.ts",
     "site": "bun site/build.ts",
     "pdf": "bun scripts/pdf.ts",
+    "roster": "bun scripts/roster.ts",
     "build": "bun run content && bun run site && bun run pdf",
     "preview": "bun tools/serve.ts",
     "shots": "bun tools/shoot.ts",

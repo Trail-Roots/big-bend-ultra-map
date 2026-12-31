@@ -3,3 +3,8 @@ dist/
 *.log
 previews/*.pdf
 node_modules
+
+# Private park-access roster: never commit or publish
+/content/roster.local.json
+/content/roster.local.json.*
+/roster-private/

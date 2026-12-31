@@ -4,6 +4,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { applyCanonicalPoints, googleMapsUrl } from '../../scripts/lib/canonical-points';
 import { STATION_TPL, POI_TPL, poiNotes } from './labels';
+import { compareSweepSegments, sweepCodePill } from './sweep-swatch';
 import { viewProjection, esc, f1, dash, station, poiDot, chaikin, simplifyPts, tireTrack, doubleTrack, STYLE } from './util';
 
 const ROOT = path.resolve(import.meta.dir, '../..');
@@ -24,7 +25,7 @@ const PATTERNS: Record<string, any[]> = Object.fromEntries(segsFC.features.map((
 // Every station and segment-related POI uses the shared canonical point.
 const canonical=applyCanonicalPoints(ROOT,stations,pois);
 for(const p of Object.values(canonical))if(p.kind==='station')stations.stations[p.key].link_lonlat=[...p.coordinates];
-const segs = [...segsFC.features].sort((a:any,b:any)=>parseInt(b.properties.code)-parseInt(a.properties.code) || a.properties.code.localeCompare(b.properties.code));
+const segs = [...segsFC.features].sort(compareSweepSegments);
 
 // Use 100K hillshade (covers [-103.908, 29.252] to [-103.714, 29.537]) with a tight custom view around the entire course!
 const h100 = layout.hillshade['100K'];
@@ -442,7 +443,7 @@ const rowsHtml = segs.map((f: any, idx: number) => {
   
   
   return `<tr class="${idx % 2 === 1 ? 'alt' : ''}">
-    <td class="c-id"><span class="pill" style="background:${p.color};color:${p.labelInk}">${esc(p.code)}</span></td>
+    <td class="c-id">${sweepCodePill(p)}</td>
     <td class="c-name">
       <div class="sn">${esc(p.name)}</div>
       <div class="ep">${tableLink(f, 'from')} &rarr; ${tableLink(f, 'to')}</div>
