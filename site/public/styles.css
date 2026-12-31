@@ -446,11 +446,11 @@ table.st-timing tr.cutv{display:table-row;margin:0}table.st-timing th,table.st-t
 .tlbox svg.timeline{display:block;width:100%;height:auto;max-width:100%;min-width:0}
 @media screen{.tlpage.collapsed .tlbox,.tlpage.collapsed .tl-note{display:none}}
 @media screen and (min-width:1100px){html body .sec-timeline > .doc.tlpage{width:11in!important;min-height:0!important;max-width:calc(calc(var(--host-vw, 1vw) * 100) - 48px)!important}}
-@page ptl{size:letter landscape;margin:.28in}
-@media print{html body .sec-timeline .tlpage{page:ptl;width:10.44in;height:7.94in;overflow:hidden}.tl-toggle{display:none!important}.tlbox svg.timeline{width:100%;height:auto;max-height:7.1in}}
+@page ptl{size:letter portrait;margin:.28in}
+@media print{html body .sec-timeline .tlpage{page:ptl;width:7.94in;height:10.44in;overflow:hidden}.tl-toggle{display:none!important}.tlbox svg.timeline{width:100%;height:auto;max-height:7.1in}}
 /* PDF Flow page: segment elevation profile above the runner flow chart. */
 @media print{
-  html body .sec-timeline .tl-flowprof{width:6.6in;margin:.04in auto .06in}
+  html body .sec-timeline .tl-flowprof{width:100%;margin:.04in auto .08in}
   html body .sec-timeline .tl-flowprof svg.profile{display:block;width:100%;height:auto}
   html body .sec-timeline .tl-flowprof svg.profile g.pbody > path.ln.prof,
   html body .sec-timeline .tl-flowprof svg.profile g.pbody > .plegend,
@@ -460,7 +460,7 @@ table.st-timing tr.cutv{display:table-row;margin:0}table.st-timing th,table.st-t
   html body .sec-timeline .tl-flowprof svg.profile .fp-other{display:none}
   html body .sec-timeline .tl-flowprof svg.profile > g.flowprof{display:inline}
   html body .sec-timeline .tl-flowprof svg.profile g.pbody > .fseg-copy{display:inline}
-  html body .sec-timeline .tlpage .tlbox svg.timeline{width:auto;height:3.55in;max-height:3.55in;margin:0 auto}
+  html body .sec-timeline .tlpage .tlbox svg.timeline{display:block;width:100%;height:auto;max-height:none;margin:0 auto}
 }
 /* print: page 1 = map only, page 2 = header + elevation (.charts), page 3 = calendar; boxes sized / zoomed by sections/10-map.ts */
 @media print{html body .sec-map .pg1{display:block;position:static;width:auto;height:auto;zoom:1;margin:0!important}html body .sec-map .pg1 .main{position:relative;overflow:visible;break-after:page}html body .sec-map .pg1 .charts{display:block;position:relative;break-before:page}}
@@ -1079,13 +1079,14 @@ svg.mainmap .swbadge[data-state="closed"] .sweep-closed,svg.mainmap .swbadge[dat
 /* Calendar and Flow view toggles. */
 @media screen{
   .topnav .navtoggles{display:inline-flex;align-items:center;flex:none;gap:0;margin:0 0 0 auto;padding:0;border:0}
-  .topnav .navsegments{display:inline-grid;grid-template-columns:repeat(2,minmax(0,1fr));align-items:stretch;box-sizing:border-box;border:1px solid #bdbdbd;border-radius:999px;overflow:hidden;background:#fff}
-  html body .topnav .navtoggles a{flex:none;display:inline-flex;align-items:center;gap:.35em;white-space:nowrap;text-decoration:none;font:600 13px/1.2 system-ui,sans-serif;box-sizing:border-box;justify-content:center;height:27px;padding:3px 7px;border:0;border-radius:0;background:#fff;color:var(--ink);box-shadow:none}
-  html body .topnav .navtoggles a + a{border-left:1px solid #bdbdbd}
-  html body .topnav .navtoggles a:hover{background:#f4f4f4}
-  html body .topnav .navtoggles a.nav-toggle-on,html body .topnav .navtoggles a.nav-toggle-on:hover{background:#2a2a2a;color:#fff;box-shadow:none}
+  .topnav .navsegments{display:inline-grid;grid-template-columns:repeat(2,minmax(0,1fr));align-items:stretch;box-sizing:border-box;border:1px solid #dedede;border-radius:999px;overflow:hidden;background:#f1f1f1}
+  html body .topnav .navtoggles a{flex:none;display:inline-flex;align-items:center;gap:.35em;white-space:nowrap;text-decoration:none;font:500 13px/1.2 system-ui,sans-serif;box-sizing:border-box;justify-content:center;height:27px;padding:3px 7px;border:0;border-radius:999px;background:transparent;color:#636363;box-shadow:none;position:relative;isolation:isolate}
+  html body .topnav .navtoggles a + a{border-left:1px solid transparent}
+  html body .topnav .navtoggles a:hover{background:#e9e9e9;color:#454545}
+  html body .topnav .navtoggles a.nav-toggle-on,html body .topnav .navtoggles a.nav-toggle-on:hover{background:transparent;color:#2a2a2a;box-shadow:none}
+  html body .topnav .navsegments a.nav-toggle-on::before{content:"";position:absolute;inset:2px;border-radius:999px;background:#fff;box-shadow:0 1px 3px rgba(0,0,0,.16),0 0 1px rgba(0,0,0,.08);pointer-events:none;z-index:-1}
   html body .topnav .navtoggles a:focus-visible{outline:2px solid #777;outline-offset:-3px}
-  html body .topnav .navtoggles a.nav-toggle-on:focus-visible{outline-color:#fff}
+  html body .topnav .navtoggles a.nav-toggle-on:focus-visible{outline-color:#666}
 }
 @media screen and (max-width:739px){
   .topnav .navtoggles{display:flex;flex-direction:column;align-items:stretch;gap:0;margin:0 0 6px;padding:0;border:0}
@@ -1109,7 +1110,11 @@ svg.mainmap .swbadge[data-state="closed"] .sweep-closed,svg.mainmap .swbadge[dat
 }
 
 @media screen{
- html body .topnav .navtoggles a[aria-current]{font-weight:700}
+ html body .topnav .navtoggles a[aria-current]{font-weight:500}
+ /* Reserve the previous label width so changing font weight does not move the navigation. */
+ html body .topnav .navsegments a > span[data-label]{display:inline-flex;flex-direction:column;align-items:center}
+ html body .topnav .navsegments a > span[data-label]::after{content:attr(data-label);height:0;overflow:hidden;visibility:hidden;pointer-events:none;font-weight:600;line-height:0}
+ html body .topnav .navsegments a[aria-current] > span[data-label]::after{font-weight:700}
  html body .topnav .navtoggles a svg.ic{width:15px!important;height:15px!important;flex:none;display:block;margin:0!important;vertical-align:0}
 }
 @media screen and (max-width:739px){
@@ -1197,7 +1202,11 @@ svg.mainmap g.fj-pin.fj-flash circle:first-child{animation:fjflash 1.2s ease-out
 @media screen and (max-width:1099px){html.sweepview body .sec-map .profilebox#pb-prof > svg.profile{position:static;inset:auto}}
 /* Flow profile: pinned segment tooltip. */
 @media screen{html.sweepview #pb-prof > svg.profile g.flowprof .fseglab,html.sweepview #pb-prof > svg.profile g.flowprof .f20klab{pointer-events:all;cursor:pointer}}
-.fj-tip[data-pinned]{box-sizing:border-box;line-height:1.45;overflow-wrap:anywhere}
+.fj-tip.fp-tip{box-sizing:border-box;line-height:1.45;overflow-wrap:normal;width:max-content;max-width:calc(100vw - 12px)}
+.fj-tip.fp-tip .fp-segment{display:block;min-width:0}
+.fj-tip.fp-tip .fp-segment>b{overflow-wrap:anywhere;min-width:0}
+.fj-tip.fp-tip .fp-details{overflow-wrap:break-word}
+body .fj-tip.fp-tip .pill{box-sizing:border-box;margin:0 6px 0 0;flex:none;max-width:100%;line-height:10.75px;overflow-wrap:normal}
 .fj-tip .fp-links{display:flex;gap:16px;margin-top:3px}
 .fj-tip .fp-links a.fj-link{padding:2px 0}
 @media(pointer:coarse){.fj-tip .fp-links a.fj-link{padding:6px 4px}}
