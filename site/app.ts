@@ -1,3 +1,4 @@
+import './map-fit';
 import { applyFlowView, restoreStationMap } from './flow';
 import { initZoom, zoomOf, zoomToBox } from './zoom';
 import { makeGlide, routeAt } from './glide';
