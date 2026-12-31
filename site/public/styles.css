@@ -1210,3 +1210,6 @@ body .fj-tip.fp-tip .pill{box-sizing:border-box;margin:0 6px 0 0;flex:none;max-w
 .fj-tip .fp-links{display:flex;gap:16px;margin-top:3px}
 .fj-tip .fp-links a.fj-link{padding:2px 0}
 @media(pointer:coarse){.fj-tip .fp-links a.fj-link{padding:6px 4px}}
+
+@media print{svg.mainmap g.profile-highlight{display:none}}
+svg.mainmap g.profile-highlight,svg.mainmap g.profile-highlight *{pointer-events:none!important}

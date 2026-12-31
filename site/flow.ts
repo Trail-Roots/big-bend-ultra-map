@@ -1,5 +1,5 @@
 
-
+import { highlightSegment, clearSegmentHighlight, setJunctionHighlight, dismissStationHighlight } from './profile-highlight';
 function swapRoutes(svg: SVGSVGElement) {
   const access = svg.querySelector<SVGGElement>('g.layer[data-layer="access"]');
   const store = svg.querySelector<SVGGElement>('g.sweeproutes');
@@ -14,7 +14,7 @@ function swapRoutes(svg: SVGSVGElement) {
 export function restoreStationMap(svg: SVGSVGElement) {
   if (svg.querySelector('g.layer[data-layer="access"].flow-routes')) swapRoutes(svg);
   svg.querySelectorAll('[mask="url(#sweep-route-mask)"]').forEach(e => e.removeAttribute('mask'));
-  svg.querySelectorAll('g.sweeproutes, g.sweeplayer, #sweep-route-mask, #sweep-course-data').forEach(e => e.remove());
+  svg.querySelectorAll('g.sweeproutes, g.sweeplayer, #sweep-route-mask, #sweep-course-data, g.profile-highlight').forEach(e => e.remove());
 }
 
 function maskRoads(svg: SVGSVGElement, on: boolean) {
@@ -211,7 +211,7 @@ export function applyFlowView(on: boolean) {
     document.body.appendChild(tip);
     let pin: SVGGElement | null = null;
     const flow = () => document.documentElement.classList.contains('sweepview') && matchMedia('screen').matches;
-    const hide = () => { tip.hidden = true; if (pin) pin.style.display = 'none'; if (tip.dataset.pinned) { delete tip.dataset.pinned; prof!.dispatchEvent(new CustomEvent('flowpin', { detail: false })); } };
+    const hide = () => { clearSegmentHighlight(); tip.hidden = true; if (pin) pin.style.display = 'none'; if (tip.dataset.pinned) { delete tip.dataset.pinned; prof!.dispatchEvent(new CustomEvent('flowpin', { detail: false })); } };
     const locate = (mile: number) => {
       const hd = JSON.parse(document.getElementById('hoverdata')?.textContent || '{}');
       const s: number[][] = hd.courses?.['100K']?.s ?? [];
@@ -321,6 +321,7 @@ export function applyFlowView(on: boolean) {
         renderedCode = code;
       }
       tip.hidden = false;
+      highlightSegment(code);
       anchor = { x: hit.x, y: hit.y };
       positionSegment();
     };
@@ -331,6 +332,7 @@ export function applyFlowView(on: boolean) {
       if (pin) pin.style.display = 'none';
       if (!same) renderSegment(hit);
       tip.dataset.pinned = hit.code;
+      highlightSegment(hit.code);
       prof.dispatchEvent(new CustomEvent('flowpin', { detail: { mile: hit.mile } }));
     };
     prof.addEventListener('flowhit', e => { const d = (e as CustomEvent).detail; d.hit = segmentAt(d.ev); });
@@ -350,6 +352,8 @@ export function applyFlowView(on: boolean) {
       const j = FP.junctions[+g.dataset.j!];
       anchor = null; if (tip.dataset.pinned) { delete tip.dataset.pinned; prof!.dispatchEvent(new CustomEvent('flowpin', { detail: false })); }
       if (!j) return;
+      clearSegmentHighlight();
+      setJunctionHighlight(g);
       const codes = [j.before, j.after].filter(Boolean).join(' → ');
       tip.innerHTML = '';
       const title = document.createElement('div');
@@ -422,7 +426,7 @@ export function applyFlowView(on: boolean) {
     window.addEventListener('pointerup', e => {
       if (!(e.target instanceof Node && prof.contains(e.target))) press = null;
     }, true);
-    addEventListener('scroll', () => { if (tip.hidden) return; if (anchor) positionSegment(); else hide(); }, true);
+    addEventListener('scroll', () => { if (tip.hidden) return; if (anchor) positionSegment(); else { hide(); dismissStationHighlight(); } }, true);
     document.addEventListener('keydown', e => { if ((e.key === 'Escape' || e.key === 'Esc') && !tip.hidden) hide(); });
     prof.addEventListener('pointercancel', () => { press = null; }, true);
     addEventListener('resize', () => { if (!tip.hidden && anchor) positionSegment(); });
