@@ -7,6 +7,7 @@ import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { esc, station } from '../lib/util';
 import { renderStationHeat } from '../lib/timeline';
+import { outboundMedalNote } from '../lib/calview';
 import { milestones } from '../lib/milestones';
 import { icon } from '../lib/icons';
 import amen from '../../sources/curated/amenities.json';
@@ -183,7 +184,7 @@ export function stCard(c: Ctx, k: string, print = false) {
             : `${race} ${esc(stationVisitText(mile))}`;
       // Righthand Shutup outbound rule: reuse the race calendar's wording (Erik, Dec 30 2026)
       const rhsEvent = k === '4' && r === '100K' && kind === 'cutoff' && j === 0 ? (c.calendar.events as any[]).find((e) => /\b100K Cutoff@Righthand Shutup Outbound/i.test(e.s)) : null;
-      const rhsRule: string = rhsEvent ? (String(rhsEvent.d ?? '').split(/\n+|<br\s*\/?>/i).find((t: string) => t.trim().startsWith('Miss this cutoff and ')) ?? '').trim() : '';
+      const rhsRule: string = outboundMedalNote(rhsEvent ? (String(rhsEvent.d ?? '').split(/\n+|<br\s*\/?>/i).find((t: string) => t.trim().startsWith('Miss this cutoff and ')) ?? '').trim() : '');
       const dot = kind === 'start' ? '<span class="stc-dot stc-dot-g" aria-hidden="true"></span>' : kind === 'cutoff' ? '<span class="stc-dot stc-dot-r" aria-hidden="true"></span>' : '';
       return `<li class="cutv${j ? '' : ' cut1'}${kind ? ' cut-' + kind : ''}" data-race="${esc(r)}"><span class="cutdot">${dot}</span><span class="cutline">${line}${rhsRule ? `<span class="cut-note">${esc(rhsRule)}</span>` : ''}</span></li>`;
     })).join('');

@@ -64,6 +64,12 @@ export const CAL_LINKS = `<div class="minilinks callinks"><span class="calnote">
 const SAVE_LINKS = `<div class="cv-savelinks"><p class="cv-savehint">Save for offline access</p><div class="cv-savebtns">${calendarSubscribePair(true)}</div></div>`;
 /** Print-only subscription buttons. Only live subscriptions are offered, with no one-time download fallback. */
 export const CAL_PRINT_LINKS = (kind = '') => `<span class="pdfcal${kind ? ' pdfcal-' + kind : ''}">${calendarSubscribePair(false)}</span>`;
+/** Display-only tweak to the existing Righthand Shutup outbound note; the Google Calendar event is unchanged. */
+export function outboundMedalNote(text: string): string {
+  if (/finisher medal/i.test(text)) return text;
+  return text.replace('(but not eligible for awards)', '(but not eligible for awards; still eligible for a finisher medal)');
+}
+const OUTBOUND_EVENT = /\b100K Cutoff@Righthand Shutup Outbound/i;
 export function renderCalendar(c: Ctx) {
   const ev = (c.calendar.events as E[]).slice().sort((x, y) => x.a - y.a || x.s.localeCompare(y.s));
   const race = (s: string) => c.courses.order.find((k) => new RegExp(`\\b${k}\\b`).test(s));
@@ -74,7 +80,7 @@ export function renderCalendar(c: Ctx) {
   // ---- web: agenda, one group per day ----
   const days = [...new Set(ev.map((e) => dayOf(e.a)))].sort((a, b) => a - b);
   const agenda = days.map((d) => `<section class="cv-dgrp" data-day="${d}"><h3 class="cv-day">${dayName(d)}${d === 0 ? ' · race day' : ''}</h3><ol>${ev.filter((e) => dayOf(e.a) === d).map((e) =>
-    `<li class="cv-ev cv-item${race(e.s) ? ' cv-race' : ''}"${isDropBags(e.s) && !ev.slice(0, ev.indexOf(e)).some((x) => isDropBags(x.s)) ? ' id="drop-bags"' : ''} data-race="${esc(racesOf(e.s).join(' '))}" role="button" aria-expanded="false"${attrs(e)}><span class="cv-t">${when(e)}</span><span class="cv-s">${esc(evTitle(e.s))}</span>${e.loc ? `<span class="cv-l"><a class="cv-maplink" href="${mapsUrl(e.loc)}" target="_blank" rel="noopener">${esc(place(e.loc))}</a></span>` : ''}<div class="cv-det" hidden>${e.d ? `<div class="cv-desc">${safeDesc(e.d)}</div>` : ''}${dropEarlyNote(e.s)}${e.loc ? `<p class="cv-dloc"><b>Location</b> <a class="cv-maplink" href="${mapsUrl(e.loc)}" target="_blank" rel="noopener">${esc(e.loc)}</a></p>` : ''}${!e.d && !e.loc && !dropEarlyNote(e.s) ? '<p class="cv-dnone">No further details.</p>' : ''}</div></li>`).join('')}</ol></section>`).join('');
+    `<li class="cv-ev cv-item${race(e.s) ? ' cv-race' : ''}"${isDropBags(e.s) && !ev.slice(0, ev.indexOf(e)).some((x) => isDropBags(x.s)) ? ' id="drop-bags"' : ''} data-race="${esc(racesOf(e.s).join(' '))}" role="button" aria-expanded="false"${attrs(e)}><span class="cv-t">${when(e)}</span><span class="cv-s">${esc(evTitle(e.s))}</span>${e.loc ? `<span class="cv-l"><a class="cv-maplink" href="${mapsUrl(e.loc)}" target="_blank" rel="noopener">${esc(place(e.loc))}</a></span>` : ''}<div class="cv-det" hidden>${e.d ? `<div class="cv-desc">${safeDesc(OUTBOUND_EVENT.test(e.s) ? outboundMedalNote(e.d) : e.d)}</div>` : ''}${dropEarlyNote(e.s)}${e.loc ? `<p class="cv-dloc"><b>Location</b> <a class="cv-maplink" href="${mapsUrl(e.loc)}" target="_blank" rel="noopener">${esc(e.loc)}</a></p>` : ''}${!e.d && !e.loc && !dropEarlyNote(e.s) ? '<p class="cv-dnone">No further details.</p>' : ''}</div></li>`).join('')}</ol></section>`).join('');
   // ---- print: hour-by-hour grid from race day forward ----
   const pe = ev.filter((e) => e.a >= 0 && e.a < 3000) /* print: race weekend only, as before */, timed = pe.filter((e) => !allDay(e)), alld = pe.filter(allDay);
   // one printed page per day (Erik): each page is that day's full 24 hours (12 AM - 12 AM) filling the page; overlap columns per day
