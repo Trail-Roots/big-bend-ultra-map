@@ -1,3 +1,4 @@
+import './map-fit';
 import { applyFlowView, restoreStationMap } from './flow';
 import { initZoom, zoomOf, zoomToBox } from './zoom';
 import { makeGlide, routeAt } from './glide';
@@ -111,9 +112,8 @@ if (hdEl && prof) {
   // distance to the next aid station (or finish) along that course
   const nextStop = (c: any, mile: number) => { const n = (c.stops as [number, string][]).find(([m]) => m > mile + 0.05); return n ? `${(n[0] - mile).toFixed(1)} mi to ${n[1]}` : 'at the finish'; }; void cutPace;
   let flowPinned = false, flowHoverSeg: string | null = null;
-  prof.addEventListener('flowpin', e => { flowPinned = !!(e as CustomEvent).detail; if (flowPinned) hide(); });
+  prof.addEventListener('flowpin', e => { const d = (e as CustomEvent).detail; const wasPinned = flowPinned; flowPinned = !!d; if (flowPinned && flowProf()) { if (typeof d === 'object' && Number.isFinite(d.mile)) show(d.mile, undefined); pg.style.display = 'none'; } else if (flowPinned) hide(); else if (wasPinned && flowProf()) { hide(); resume(); } });
   const show = (mile: number, py?: number, extra: Row[] = []) => {
-    if (flowPinned && flowProf()) return hide();
     if (mile < 0) return hide();
     // every course that reaches this mile gets a marker; shorter courses show nothing
     const hits = Object.entries(HD.courses).filter(([k, c]) => mile <= c.dist && profRaceOn(k)).map(([k, c]) => ({ k, c, v: routeAt(c.s, mile) }));
@@ -128,6 +128,7 @@ if (hdEl && prof) {
     // ONE tracking point on the main map: the course whose line is nearest the pointer (else the longest course here)
     const pick = py == null ? hits[0] : hits.reduce((a, b) => (Math.abs(Y(b.v[1]) - py) < Math.abs(Y(a.v[1]) - py) ? b : a));
     for (const k in HD.courses) glide.set(k, hits.some((h) => h.k === k) ? mile : null); void pick; // every shown race marks its own position at this mile
+    if (flowProf() && (flowPinned || !extra.length)) { pg.style.display = 'none'; return; } // Flow segments use the same HTML tooltip on hover and when pinned
     // readout: one line per course, longest first: course · mile · cumulative gain from the start
     lab.textContent = '';
     // condensed: one line per course: bib · mile · gain so far · pace needed for the next cutoff
@@ -380,8 +381,8 @@ if (hdEl && prof) {
   // profile: distance hover (unchanged)
   prof.addEventListener('pointermove', move); prof.addEventListener('pointerdown', (e) => { suspend(); clearTime(); move(e); });
   prof.addEventListener('pointerenter', () => { suspend(); clearTime(); });
-  prof.addEventListener('pointerleave', (e) => { if (e.pointerType === 'mouse') { hide(); resume(); } });
-  prof.addEventListener('pointerup', (e) => { if (e.pointerType !== 'mouse') setTimeout(() => { hide(); resume(); }, 1500); });
+  prof.addEventListener('pointerleave', (e) => { if (e.pointerType === 'mouse') { if (flowPinned && flowProf()) pg.style.display = 'none'; else { hide(); resume(); } } });
+  prof.addEventListener('pointerup', (e) => { if (e.pointerType !== 'mouse') setTimeout(() => { if (!(flowPinned && flowProf())) { hide(); resume(); } }, 1500); });
   // timeline: hover scrubs the clock; a click seeks playback to that time and plays on from there (starting it if paused).
   // After a click, hover stays out of the way until the pointer leaves the chart so the playback is visible.
   if (tl) {

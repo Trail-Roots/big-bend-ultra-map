@@ -1,3 +1,4 @@
+import { intermediateMapCss } from "./lib/intermediate-map-css";
 // Static build (Bun): reads /content, stacks every site/sections/*.ts module into one page (dist/index.html), bundles site/app.ts.
 import fs from 'node:fs';
 import { icon } from './lib/icons';
@@ -9,7 +10,7 @@ import { markerDefs } from './lib/util';
 const WM_SVG = `url("data:image/svg+xml,${encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1000 1000"><text x="512" y="500" transform="rotate(-35 500 500)" text-anchor="middle" dominant-baseline="central" font-family="system-ui,sans-serif" font-weight="900" font-size="220" fill="#b3261e" fill-opacity=".16" letter-spacing="10">DRAFT</text></svg>')}")`;
 // one watermark per printed page, drawn by that page's root box (a position:fixed element is sized by the FIRST page, so it sat off-centre on
 // portrait pages): the overlay spans the full printable area (equal .28in margins all round => centred on the sheet), contain => never clipped
-const WM_LAND = 'html body .sec-map #pb-main, html body .sec-map .charts, html body .sec-timeline .tlpage, html body .sec-courses .coursepage', WM_PORT = 'html body .sec-map .calbox, html body .sec-finish-plan, html body .sec-parking-plan, html body .sec-stpages .stpage, html body .sec-regional .rgpage';
+const WM_LAND = 'html body .sec-map #pb-main, html body .sec-map .charts, html body .sec-courses .coursepage', WM_PORT = 'html body .sec-map .calbox, html body .sec-finish-plan, html body .sec-parking-plan, html body .sec-stpages .stpage, html body .sec-regional .rgpage, html body .sec-timeline .tlpage';
 const WATERMARK = `<style>@media print{${WM_LAND},${WM_PORT}{position:relative}${WM_LAND.split(', ').map((q) => q + '::after').join(',')},${WM_PORT.split(', ').map((q) => q + '::after').join(',')}{content:"";position:absolute;left:0;top:0;width:100%;background:${WM_SVG} center/contain no-repeat;pointer-events:none;z-index:9999}${WM_LAND.split(', ').map((q) => q + '::after').join(',')}{height:7.94in}${WM_PORT.split(', ').map((q) => q + '::after').join(',')}{height:10.44in}}</style>`;
 const here = import.meta.dir, root = path.resolve(here, '..');
 const C = path.join(root, 'content'), D = path.join(root, 'dist');
@@ -96,6 +97,7 @@ fs.writeFileSync(path.join(D, 'index.html'), html);
 console.log('index.html', (html.length / 1024).toFixed(0) + ' KB,', sections.length, 'sections:', sections.map((s) => s.meta.id).join(', '));
 fs.cpSync(path.join(here, 'public'), D, { recursive: true });
 { const { CALENDAR_SUBSCRIBE_CSS } = await import('./lib/calendar-subscribe'); fs.appendFileSync(path.join(D, 'styles.css'), '\n/* Shared calendar subscription buttons */\n' + CALENDAR_SUBSCRIBE_CSS + '\n'); }
+fs.appendFileSync(path.join(D, "styles.css"), String.fromCharCode(10) + intermediateMapCss(fs.readFileSync(path.join(here, "public","styles.css"), "utf8")));
 // web: regional layer of the main map (lazy-loaded by zoom.ts when zooming out past the default frame)
 { const { regionFrag } = await import('./lib/regional'); const { viewProjection, SHEET } = await import('./lib/util'); const fig = ctx.layout.views.main.fig, W = fig[2] * SHEET.w, H = fig[3] * SHEET.h, V = viewProjection(ctx.layout.views.main, W, H), rb = ((html.match(/data-rbox="([^"]+)"/) || [])[1] || '').split(' ').map(Number), kmin = rb[4];
   if (!kmin) throw new Error('[regional] svg.mainmap data-rbox missing'); fs.writeFileSync(path.join(D, 'region.svg'), regionFrag(ctx, V.p, rb, W, H)); }

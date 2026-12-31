@@ -632,7 +632,7 @@ export function renderFlowSweepStyles(): string {
   for (const m of css.matchAll(/([^{}]+)\{([^{}]*)\}/g)) {
     const kept = m[1].split(',').map(s => s.trim()).filter(s =>
       /^\.swpage(?:\.vB)? (?:table|th|td|thead th|tbody td|tbody tr\.alt|\.c-(?:id|name|mi|time)|thead th\.c-mi|\.pill|\.sn)$/.test(s));
-    if (kept.length) rules.push(kept.map(s => '#pb-prof .flow-segments' + s.replace(/^\.swpage(?:\.vB)?/, '')).join(',') + '{' + m[2] + '}');
+    if (kept.length) rules.push(kept.flatMap(s => { const rest = s.replace(/^\.swpage(?:\.vB)?/, ''); return rest === ' .pill' ? ['#pb-cal .flow-segments' + rest, '.fj-tip.fp-tip .pill'] : ['#pb-cal .flow-segments' + rest]; }).join(',') + '{' + m[2] + '}');
   }
   return '<style>@media screen{' + rules.join('\n') + '}</style>';
 }
