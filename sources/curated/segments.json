@@ -2585,7 +2585,7 @@
    ]
   },
   {
-   "code": "4A",
+   "code": "7A",
    "name": "Old Government Rd",
    "from": "Buena Suerte / Old Gov't Jct",
    "to": "Rincon Junction",
@@ -3775,7 +3775,7 @@
    ]
   },
   {
-   "code": "4B",
+   "code": "4A",
    "name": "Chimney Rock Cutoff",
    "from": "Chimney Rock / Rincon Loop Jct",
    "to": "Fresno Canyon Rd Jct",
@@ -4391,7 +4391,7 @@
    ]
   },
   {
-   "code": "4C",
+   "code": "4B",
    "name": "Fresno Canyon Rd (Mid)",
    "from": "Rincon Junction",
    "to": "Righthand Shutup Aid",
@@ -4686,7 +4686,7 @@
    ]
   },
   {
-   "code": "4D",
+   "code": "4C",
    "name": "Fresno Canyon Rd South",
    "from": "Rincon Junction",
    "to": "Whit Roy Aid",
@@ -5919,7 +5919,7 @@
    ]
   },
   {
-   "code": "2B",
+   "code": "3A",
    "name": "Buena Suerte North",
    "from": "Waterhole Aid",
    "to": "Whit Roy Aid",
@@ -6237,9 +6237,9 @@
    ]
   },
   {
-   "code": "2C",
+   "code": "3B",
    "name": "Dome / Fresno Divide",
-   "from": "Buena Suerte Jct (2B)",
+   "from": "Buena Suerte Jct (3A)",
    "to": "Contrabando Aid",
    "miles": 6.28,
    "pathType": "Foot + bike",
@@ -8137,7 +8137,7 @@
    ]
   },
   {
-   "code": "2D",
+   "code": "2B",
    "name": "West Main / Waterhole Trail",
    "from": "Contrabando spur Jct",
    "to": "Waterhole Aid",
@@ -9929,8 +9929,8 @@
    "index": 346
   },
   {
-   "name": "Buena Suerte Jct (2B)",
-   "endpoint": "Buena Suerte Jct (2B)",
+   "name": "Buena Suerte Jct (3A)",
+   "endpoint": "Buena Suerte Jct (3A)",
    "course": "100K",
    "index": 232
   },
