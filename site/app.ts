@@ -280,22 +280,24 @@ if (hdEl && prof) {
     return order.flatMap((k) => { const n = nextCut(k, t); if (!n || t < TM.courses[k].start) return [];
       return [{ b: k, c: HD.courses[k].color, l: `next cutoff ${fmt(TM.courses[k].start + n[1])} · ${pc(n[1] / n[0])}/mi needed` }]; });
   };
-  // ONE shade (the elevation profile's background gray) for map night, timeline night and the notice box: colors.json shade / shade_op
-  const SHADE: [string, number] = ['#888888', 0.17];
+  // navy night and gold day during the race-day simulation; strengths are set in styles.css
   // day / night indicator on the big map during the race-day simulation: badge (sun / twilight / moon + clock) and a light night tint
   const sky = TM.sun as { dawn: number; sunrise: number; sunset: number; dusk: number };
-  const tint = dotLayer ? el('rect', { x: -200000, y: -200000, width: 400000, height: 400000, fill: SHADE[0], 'fill-opacity': 0, style: 'pointer-events:none' }, dotLayer) as SVGRectElement : null;
+  const tint = dotLayer ? el('rect', { class: 'map-daynight map-night', x: -200000, y: -200000, width: 400000, height: 400000, fill: '#1f3a6b', 'fill-opacity': 0, style: 'pointer-events:none;--sky-weight:0' }, dotLayer) as SVGRectElement : null;
+  const dayTint = dotLayer ? el('rect', { class: 'map-daynight map-day', x: -200000, y: -200000, width: 400000, height: 400000, fill: '#d4a017', 'fill-opacity': 0, style: 'pointer-events:none;--sky-weight:0' }, dotLayer) as SVGRectElement : null;
   if (tint) dotLayer!.insertBefore(tint, dotLayer!.firstChild);
+  if (dayTint) dotLayer!.insertBefore(dayTint, dotLayer!.firstChild);
+  const setMapSky = (n: number | null) => { tint?.style.setProperty('--sky-weight', String(n ?? 0)); dayTint?.style.setProperty('--sky-weight', String(n === null ? 0 : 1 - n)); };
   const badge = document.createElement('div'); badge.className = 'daynight ui'; badge.style.display = 'none'; main.parentElement!.appendChild(badge);
   // darkness 0..1 blended through civil twilight (dawn -> sunrise, sunset -> dusk), smoothstep for a gradual change
   const ss = (a: number, b: number, x: number) => { const u = Math.min(1, Math.max(0, (x - a) / (b - a))); return u * u * (3 - 2 * u); };
-  const dark = (t: number) => { const m = ((t % 1440) + 1440) % 1440; return SHADE[1] * (m < 720 ? 1 - ss(sky.dawn - 20, sky.sunrise + 10, m) : ss(sky.sunset - 10, sky.dusk + 20, m)); };
+  const dark = (t: number) => { const m = ((t % 1440) + 1440) % 1440; return (m < 720 ? 1 - ss(sky.dawn - 20, sky.sunrise + 10, m) : ss(sky.sunset - 10, sky.dusk + 20, m)); };
   const phase = (t: number) => { const m = ((t % 1440) + 1440) % 1440; return m < sky.dawn || m >= sky.dusk ? 'night' : m < sky.sunrise || m >= sky.sunset ? 'twilight' : 'day'; };
   // runner-dot size: slightly larger on desktop, noticeably larger on phones (DS = factor over the original 3.4 radius)
   const DS = matchMedia('(max-width:699px)').matches ? 1.9 : 1.25;
   const setTime = (t: number) => {
     tShown = t; updateSweeps(t); const z = (zoomOf(main) < 1 ? 0.6 : 1) / zoomOf(main); /* regional view: dots stay, a bit smaller (like the station markers) */ document.dispatchEvent(new CustomEvent('racetime', { detail: t }));
-    if (!Object.keys(TM.courses).some(raceOn)) { badge.style.display = 'none'; tint?.setAttribute('fill-opacity', '0'); } else { const ph = phase(t); badge.style.display = ''; badge.dataset.phase = ph; badge.textContent = `${ph === 'day' ? '☀' : ph === 'twilight' ? '◐' : '☾'} ${fmt(t)} · ${ph === 'day' ? 'daylight' : ph === 'twilight' ? ((((t % 1440) + 1440) % 1440) < 720 ? 'dawn' : 'dusk') : 'dark'}${Number.isFinite(tempAtJS(t)) ? ` · ${Math.round(tempAtJS(t))}°F` : ''}`; /* 5y avg hourly temperature at the animation time (same data as the timeline) */ if (tint) tint.setAttribute('fill-opacity', dark(t).toFixed(3)); }
+    if (!Object.keys(TM.courses).some(raceOn)) { badge.style.display = 'none'; setMapSky(null); } else { const ph = phase(t); badge.style.display = ''; badge.dataset.phase = ph; badge.textContent = `${ph === 'day' ? '☀' : ph === 'twilight' ? '◐' : '☾'} ${fmt(t)} · ${ph === 'day' ? 'daylight' : ph === 'twilight' ? ((((t % 1440) + 1440) % 1440) < 720 ? 'dawn' : 'dusk') : 'dark'}${Number.isFinite(tempAtJS(t)) ? ` · ${Math.round(tempAtJS(t))}°F` : ''}`; /* 5y avg hourly temperature at the animation time (same data as the timeline) */ setMapSky(dark(t)); }
     const ends: Record<string, { lead?: [number, any]; last?: [number, any] }> = {};
     for (const d of dots2) {
       const C = TM.courses[d.k], f = (t - C.start - d.o) / d.T; const mile = effAt(d.cv, f);
@@ -334,7 +336,7 @@ if (hdEl && prof) {
       
     }
   };
-  const clearTime = () => { tShown = -1; updateSweeps(-1); hovY = -1; badge.style.display = 'none'; tint?.setAttribute('fill-opacity', '0'); Object.values(recDot).forEach((g) => (g.style.display = 'none')); Object.values(leadRing).forEach((g) => (g.style.display = 'none')); dots2.forEach((d) => (d.c.style.display = 'none')); glide.clear(); tl?.querySelectorAll<SVGGElement>('g.sun').forEach((g) => (g.style.opacity = '')); const cur = tl?.querySelector<SVGGElement>('g.tlcursor'); if (cur) cur.style.display = 'none'; };
+  const clearTime = () => { tShown = -1; updateSweeps(-1); hovY = -1; badge.style.display = 'none'; setMapSky(null); Object.values(recDot).forEach((g) => (g.style.display = 'none')); Object.values(leadRing).forEach((g) => (g.style.display = 'none')); dots2.forEach((d) => (d.c.style.display = 'none')); glide.clear(); tl?.querySelectorAll<SVGGElement>('g.sun').forEach((g) => (g.style.opacity = '')); const cur = tl?.querySelector<SVGGElement>('g.tlcursor'); if (cur) cur.style.display = 'none'; };
   main.addEventListener('zoomchange', () => { glide.redraw(); if (tShown >= 0) setTime(tShown); });
   document.querySelectorAll('svg.mini').forEach((m) => m.addEventListener('zoomchange', () => glide.redraw()));
   // auto-play (web only): slow sweep of the race-day clock, looping; off for reduced motion; pause persisted

@@ -1213,3 +1213,10 @@ body .fj-tip.fp-tip .pill{box-sizing:border-box;margin:0 6px 0 0;flex:none;max-w
 
 @media print{svg.mainmap g.profile-highlight{display:none}}
 svg.mainmap g.profile-highlight,svg.mainmap g.profile-highlight *{pointer-events:none!important}
+
+/* Day / night backgrounds: gold day, navy night. Stronger in print. */
+:root{--daynight-opacity:.09}
+@media print{:root{--daynight-opacity:.18}}
+html.pdfgen{--daynight-opacity:.18}
+svg.timeline stop.sky-day,svg.timeline stop.sky-night{stop-opacity:calc(var(--daynight-opacity) * var(--sky-weight))}
+rect.map-daynight{fill-opacity:calc(var(--daynight-opacity) * var(--sky-weight,0))}

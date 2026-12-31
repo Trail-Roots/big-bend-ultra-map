@@ -26,11 +26,14 @@ export function renderTimeline(c: Ctx, opt?: { w?: number; ar: number }) {
   let s = `<rect width="${f1(W)}" height="${f1(H)}" fill="#fff"/>`;
   // sky: night / civil twilight / daylight
   const sun = T.sun, d17 = sun.jan17, d18 = sun.jan18;
-  const night = col.shade, band = (a: number, b: number, op: number) => (Math.min(b, t1) > Math.max(a, t0) ? `<rect x="${f1(X(Math.max(a, t0)))}" y="0" width="${f1(X(Math.min(b, t1)) - X(Math.max(a, t0)))}" height="${f1(H)}" fill="${night}" fill-opacity="${op}"/>` : '');
-  // night shading blends through civil twilight (no hard edges): full at dawn−20 min / dusk+20 min, clear at sunrise+10 / sunset−10
-  void band; const N = Number(col.shade_op), keys: [number, number][] = [[t0, N], [d17.dawn - 20, N], [d17.sunrise + 10, 0], [d17.sunset - 10, 0], [d17.dusk + 20, N], [d18.dawn - 20, N], [d18.sunrise + 10, 0]];
-  const stops = keys.map(([t, o]) => `<stop offset="${Math.min(1, Math.max(0, (X(t) - X(t0)) / (X(t1) - X(t0)))).toFixed(4)}" stop-color="${night}" stop-opacity="${o}"/>`).join('');
-  s += `<defs><linearGradient id="skygrad" x1="0" x2="1" y1="0" y2="0">${stops}</linearGradient></defs><rect class="sky" x="${f1(X(t0))}" y="0" width="${f1(X(t1) - X(t0))}" height="${f1(H)}" fill="url(#skygrad)"/>`;
+  // navy night and gold day; print strength is set in styles.css
+  const N = 1, keys: [number, number][] = [[t0, N], [d17.dawn - 20, N], [d17.sunrise + 10, 0], [d17.sunset - 10, 0], [d17.dusk + 20, N], [d18.dawn - 20, N], [d18.sunrise + 10, 0]];
+  const skyBand = (id: string, phase: 'night' | 'day', color: string) => {
+    const stops = keys.map(([t, o]) => { const w = phase === 'night' ? o : 1 - o; return `<stop class="sky-${phase}" offset="${Math.min(1, Math.max(0, (X(t) - X(t0)) / (X(t1) - X(t0)))).toFixed(4)}" stop-color="${color}" stop-opacity="${+(w * 0.09).toFixed(4)}" style="--sky-weight:${w}"/>`; }).join('');
+    return `<linearGradient id="${id}" x1="0" x2="1" y1="0" y2="0">${stops}</linearGradient>`;
+  };
+  const skyRect = (id: string, phase: string) => `<rect class="sky sky-${phase}" x="${f1(X(t0))}" y="0" width="${f1(X(t1) - X(t0))}" height="${f1(H)}" fill="url(#${id})" style="pointer-events:none"/>`;
+  s += `<defs>${skyBand('skygrad', 'night', '#1f3a6b')}${skyBand('skygrad-day', 'day', '#d4a017')}</defs>${skyRect('skygrad-day', 'day')}${skyRect('skygrad', 'night')}`;
   // hour grid + axis
   for (let t = Math.ceil(t0 / 60) * 60; t <= t1; t += 60) {
     const x = X(t), major = t % 120 === 0;
