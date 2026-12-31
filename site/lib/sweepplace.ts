@@ -167,7 +167,7 @@ export const placeSweepLabels = () => {
       const textLines=[...tg.querySelectorAll<SVGTextElement>('text')];
       const width=Math.max(local(tg).x1-local(tg).x0,tg.getBBox().width);
       const height=Math.max(...textLines.map(t=>+t.getAttribute('y')! + +t.getAttribute('font-size')!*.5))-Math.min(...textLines.map(t=>+t.getAttribute('y')! - +t.getAttribute('font-size')!*.5));
-      const cx=x+46.2,cy=(center('5B')+center('5C'))/2;
+      const cx=x+46.2,cy=(center('6B')+center('6C'))/2;
       const b={x0:cx-width/2,y0:cy-height/2,x1:cx+width/2,y1:cy+height/2};
       tg.setAttribute('transform','translate('+cx.toFixed(2)+' '+cy.toFixed(2)+')');
       const [ex,ey]=leaderFor(x,y,b,2.2),d=Math.hypot(ex-x,ey-y);
