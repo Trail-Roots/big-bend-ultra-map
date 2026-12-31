@@ -283,8 +283,8 @@ if (hdEl && prof) {
   // navy night and gold day during the race-day simulation; strengths are set in styles.css
   // day / night indicator on the big map during the race-day simulation: badge (sun / twilight / moon + clock) and a light night tint
   const sky = TM.sun as { dawn: number; sunrise: number; sunset: number; dusk: number };
-  const tint = dotLayer ? el('rect', { class: 'map-daynight map-night', x: -200000, y: -200000, width: 400000, height: 400000, fill: '#1f3a6b', 'fill-opacity': 0, style: 'pointer-events:none;--sky-weight:0' }, dotLayer) as SVGRectElement : null;
-  const dayTint = dotLayer ? el('rect', { class: 'map-daynight map-day', x: -200000, y: -200000, width: 400000, height: 400000, fill: '#d4a017', 'fill-opacity': 0, style: 'pointer-events:none;--sky-weight:0' }, dotLayer) as SVGRectElement : null;
+  const tint = dotLayer ? el('rect', { class: 'map-daynight map-night', x: -200000, y: -200000, width: 400000, height: 400000, fill: '#1a3d95', 'fill-opacity': 0, style: 'pointer-events:none;--sky-weight:0' }, dotLayer) as SVGRectElement : null;
+  const dayTint = dotLayer ? el('rect', { class: 'map-daynight map-day', x: -200000, y: -200000, width: 400000, height: 400000, fill: '#c18a2a', 'fill-opacity': 0, style: 'pointer-events:none;--sky-weight:0' }, dotLayer) as SVGRectElement : null;
   if (tint) dotLayer!.insertBefore(tint, dotLayer!.firstChild);
   if (dayTint) dotLayer!.insertBefore(dayTint, dotLayer!.firstChild);
   const setMapSky = (n: number | null) => { tint?.style.setProperty('--sky-weight', String(n ?? 0)); dayTint?.style.setProperty('--sky-weight', String(n === null ? 0 : 1 - n)); };

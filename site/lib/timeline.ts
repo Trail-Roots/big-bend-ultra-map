@@ -33,7 +33,7 @@ export function renderTimeline(c: Ctx, opt?: { w?: number; ar: number }) {
     return `<linearGradient id="${id}" x1="0" x2="1" y1="0" y2="0">${stops}</linearGradient>`;
   };
   const skyRect = (id: string, phase: string) => `<rect class="sky sky-${phase}" x="${f1(X(t0))}" y="0" width="${f1(X(t1) - X(t0))}" height="${f1(H)}" fill="url(#${id})" style="pointer-events:none"/>`;
-  s += `<defs>${skyBand('skygrad', 'night', '#1f3a6b')}${skyBand('skygrad-day', 'day', '#d4a017')}</defs>${skyRect('skygrad-day', 'day')}${skyRect('skygrad', 'night')}`;
+  s += `<defs>${skyBand('skygrad', 'night', '#1a3d95')}${skyBand('skygrad-day', 'day', '#c18a2a')}</defs>${skyRect('skygrad-day', 'day')}${skyRect('skygrad', 'night')}`;
   // hour grid + axis
   for (let t = Math.ceil(t0 / 60) * 60; t <= t1; t += 60) {
     const x = X(t), major = t % 120 === 0;
