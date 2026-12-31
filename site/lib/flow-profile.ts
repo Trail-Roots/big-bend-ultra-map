@@ -129,7 +129,50 @@ export function renderFlowProfile(c: any, mainSvg: string, profileSvg: string): 
       ? '<path class="' + cls + '" data-seg="' + part.code + '" d="' + precise(P) + '" fill="none" stroke="' + props.get(part.code).color + '" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>'
       : '<path class="' + cls + ' f20k-other" d="' + precise(P) + '" fill="none" stroke="#777777" stroke-width="1.3" stroke-linecap="round" stroke-linejoin="round"/>';
   }).join('');
-  const strip = branches.length ? '<g class="f20k" aria-label="20K divergence elevation profile">' + branches.map(br => partSvg(br, q => [q.x, q.y], 'fseg f20kbranch')).join('') + '</g>' : '';
+  // 4B leaves and rejoins at the approved Chimney Rock Cutoff junctions.
+  // Use the 55K GPX elevations where that track follows 4B. The original track differs
+  // from the approved approaches at 10.73–11.20 and 13.24–13.36; those deviations are excluded.
+  type Branch55 = Branch & { endpoints: number[][] };
+  let branch4b: Branch55 | null = null;
+  {
+    const f4b = fc.features.find((f: any) => f.properties.code === '4B');
+    const line: number[][] = f4b?.geometry.coordinates ?? [];
+    if (line.length > 1) {
+      const g55 = loadGpx('55K');
+      const idx = line.map((_, i) => i), cum = [0];
+      for (let i = 1; i < line.length; i++) cum.push(cum[i - 1] + hav([line[i - 1][1], line[i - 1][0]], [line[i][1], line[i][0]]) / 1609.34);
+      const along = (p: number[]) => {
+        const v = project(line, idx, p).m, i = Math.min(line.length - 2, Math.floor(v));
+        return cum[i] + (v - i) * (cum[i + 1] - cum[i]);
+      };
+      const deviations = [[10.73, 11.20], [13.24, 13.36]];
+      const valid = (p: GP) => !deviations.some(([a, b]) => p.m >= a && p.m <= b) && project(line, idx, [p.x, p.y]).d <= 15;
+      let best: [number, number] | null = null;
+      for (let i = 0; i < g55.length; i++) {
+        if (!valid(g55[i])) continue;
+        let j = i;
+        while (j + 1 < g55.length && valid(g55[j + 1])) j++;
+        if (!best || g55[j].m - g55[i].m > g55[best[1]].m - g55[best[0]].m) best = [i, j];
+        i = j;
+      }
+      if (!best) throw new Error('[flow profile] no 55K GPX elevations found for 4B');
+      const track = g55.slice(best[0], best[1] + 1);
+      const first = track[0], last = track[track.length - 1];
+      const start = line[0], finish = line[line.length - 1];
+      const a = project(a100, m100, start), b = project(a100, m100, finish);
+      const split = a.m;
+      const prefix = along([first.x, first.y]), suffix = cum[cum.length - 1] - along([last.x, last.y]);
+      const raw = [
+        { index: -1, m20: -1, mile: split, ft: ftAt(split) },
+        ...track.map((p, i) => ({ index: best![0] + i, m20: p.m, mile: split + prefix + p.m - first.m, ft: p.ft })),
+        { index: -1, m20: -1, mile: split + prefix + last.m - first.m + suffix, ft: ftAt(b.m) }
+      ];
+      const points = raw.map(p => ({ ...p, x: X(p.mile), y: Y(p.ft) }));
+      branch4b = { split, end: points[points.length - 1].mile, points, parts: [{ code: '4B', from: 0, to: points.length - 1 }], endpoints: [start, finish] };
+    }
+  }
+  const allBranches: Branch[] = branch4b ? [...branches, branch4b] : branches;
+  const strip = allBranches.length ? '<g class="f20k" aria-label="20K divergence elevation profile">' + allBranches.map(br => partSvg(br, q => [q.x, q.y], 'fseg f20kbranch')).join('') + '</g>' : '';
   const mainBranch = branches.find(br => br.parts.some(p => p.code === '2B')) ?? branches[0];
   const branchPts: number[][] = mainBranch ? mainBranch.points.map(q => [q.x, q.y]) : [];
   const split100 = mainBranch?.split ?? 0;
@@ -168,6 +211,17 @@ export function renderFlowProfile(c: any, mainSvg: string, profileSvg: string): 
     });
   }
 
+  if (branch4b) {
+    const p = props.get('4B');
+    [branch4b.points[0], branch4b.points[branch4b.points.length - 1]].forEach((q, n) => {
+      const co = branch4b!.endpoints[n], name = n === 0 ? p.from : p.to;
+      const j: any = { name, mile: +q.mile.toFixed(3), url: gmaps(co), before: n === 0 ? '55K' : '4B', after: n === 0 ? '4B' : '55K', lon: co[0], lat: co[1], branch: true };
+      j.mapMile = +(n === 0 ? branch4b!.split : nearestMile(c100, co)).toFixed(3);
+      junctions += dot(q.x, q.y, j);
+      jdata.push(j);
+    });
+  }
+
   // Obstacles: visible 100K station badges and their leaders, station dots, junction dots and axis labels.
   const obstacles: Box[] = [];
   const keep100: [string, number][] = (c.profiles.callouts.evp as [number, number, string, string][]).filter(e => e[3] === '100K').map(e => [e[2], +e[0].toFixed(2)]);
@@ -195,7 +249,7 @@ export function renderFlowProfile(c: any, mainSvg: string, profileSvg: string): 
   const top = +(profileSvg.match(/data-trim="([-\d.]+)"/)?.[1] ?? 0);
   const BW = 27, BH = 16;
   const hits = (b: Box, o: Box, pad = 0) => b[0] - pad < o[2] && b[2] + pad > o[0] && b[1] - pad < o[3] && b[3] + pad > o[1];
-  const visibleLines: number[][][] = [mi.map((m: number, i: number) => [X(m), Y(ft[i])]), ...branches.map(br => br.points.map(q => [q.x, q.y]))];
+  const visibleLines: number[][][] = [mi.map((m: number, i: number) => [X(m), Y(ft[i])]), ...allBranches.map(br => br.points.map(q => [q.x, q.y]))];
 
   // Exact intersection between a polyline edge and a rectangle (Liang\u2013Barsky).
   const cuts = (a: number[], b: number[], r: Box) => {
@@ -222,7 +276,7 @@ export function renderFlowProfile(c: any, mainSvg: string, profileSvg: string): 
     !obstacles.some(o => hits(b, o, pad)) && !lineHits(b);
 
   const hoverBranches: { pts: number[][]; code: string }[] = [];
-  for (const br of branches) for (const part of br.parts) if (part.code) hoverBranches.push({ pts: br.points.slice(part.from, part.to + 1).map(q => [q.x, q.y]), code: part.code });
+  for (const br of allBranches) for (const part of br.parts) if (part.code) hoverBranches.push({ pts: br.points.slice(part.from, part.to + 1).map(q => [q.x, q.y]), code: part.code });
 
   const pill = (x: number, y: number, w: number, h: number, p: any, text: string, fs: number) =>
     '<g class="fseglab" data-seg="' + esc(p.code) + '"><rect x="' + f1(x - w / 2) + '" y="' + f1(y - h / 2) + '" width="' + f1(w) + '" height="' + f1(h) + '" rx="' + f1(h / 2) + '" fill="' + p.color + '" stroke="#ffffff" stroke-width="1.3"/>' +
@@ -233,18 +287,19 @@ export function renderFlowProfile(c: any, mainSvg: string, profileSvg: string): 
   type Lab = { code: string; text: string; x: number; y: number; w: number; h: number; p: any; tag?: boolean };
   type Placed = { l: Lab; y: number; b: Box; lead: Box | null };
   const labs: Lab[] = passes.map(ps => { const md = (ps.a + ps.b) / 2; return { code: ps.code, text: ps.code, x: f1(X(md)), y: Y(ftAt(md)), w: BW, h: BH, p: props.get(ps.code) }; });
-  for (const br of branches) {
+  for (const br of allBranches) {
     const at = (m: number) => {
       const P = br.points;
       for (let i = 1; i < P.length; i++) if (m <= P[i].mile) { const a = P[i - 1], b = P[i], t = (m - a.mile) / ((b.mile - a.mile) || 1); return [a.x + t * (b.x - a.x), a.y + t * (b.y - a.y)]; }
       return [P[P.length - 1].x, P[P.length - 1].y];
     };
-    for (const part of br.parts) if (part.code === '2B') {
+    for (const part of br.parts) if (part.code) {
       const q = at((br.points[part.from].mile + br.points[part.to].mile) / 2);
-      labs.push({ code: '2B', text: '2B', x: f1(q[0]), y: q[1], w: BW, h: BH, p: p2b });
+      labs.push({ code: part.code, text: part.code, x: f1(q[0]), y: q[1], w: BW, h: BH, p: props.get(part.code) });
     }
     const e = br.points[br.points.length - 1];
-    labs.push({ code: '', text: '20K', x: f1(e.x), y: e.y, w: 29, h: 16, p: null, tag: true });
+    const tag = br === branch4b ? '55K' : '20K';
+    labs.push({ code: '', text: tag, x: f1(e.x), y: e.y, w: 29, h: 16, p: null, tag: true });
   }
   const place = (order: number[]): Placed[] | number => {
     const res: Placed[] = [];
@@ -281,7 +336,7 @@ export function renderFlowProfile(c: any, mainSvg: string, profileSvg: string): 
   for (const l of labs) {
     const p = placedLabels.find(q => q.l === l)!;
     if (p.lead) labelLeaders += '<line class="fseglead" x1="' + f1(l.x) + '" y1="' + f1(p.lead[1]) + '" x2="' + f1(l.x) + '" y2="' + f1(p.lead[3]) + '" stroke="#666666" stroke-width="0.9"/>';
-    if (l.tag) labelMarks += '<text class="f20klab" x="' + f1(l.x) + '" y="' + f1(p.y + 0.5) + '" text-anchor="middle" dominant-baseline="central" font-size="11" font-weight="700" fill="#5b6b78">20K</text>';
+    if (l.tag) labelMarks += '<text class="f20klab" x="' + f1(l.x) + '" y="' + f1(p.y + 0.5) + '" text-anchor="middle" dominant-baseline="central" font-size="11" font-weight="700" fill="#5b6b78">' + l.text + '</text>';
     else labelMarks += pill(l.x, p.y, l.w, l.h, l.p, l.text, 11);
   }
   const segs: Record<string, any> = {};
@@ -301,7 +356,7 @@ export function renderFlowProfile(c: any, mainSvg: string, profileSvg: string): 
   const data = {
     passes: passes.map(p => [p.code, +p.a.toFixed(3), +p.b.toFixed(3)]), segs,
     b2: branchPts.length ? { pts: branchPts, split: +split100.toFixed(3) } : null,
-    branches: branches.map(br => ({ split: br.split, end: br.end, points: br.points.map(q => [q.m20, q.mile, q.ft]) })),
+    branches: allBranches.map(br => ({ split: br.split, end: br.end, points: br.points.map(q => [q.m20, q.mile, q.ft]) })),
     hoverBranches, junctions: jdata, st100: keep100, hard
   };
   const svg = '<g class="flowprof" aria-label="100K elevation profile by sweep segment">' + lines + strip + labelLeaders + labelMarks + junctions + '</g>';
