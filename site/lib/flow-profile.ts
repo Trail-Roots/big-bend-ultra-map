@@ -22,7 +22,7 @@ export function sweepCourseData(mainSvg: string): Record<string, Record<string, 
 type LL = number[];
 const KX = Math.cos(29.4 * Math.PI / 180);
 /** Passes of the 100K through the sweep segments, coloured the way the Flow map colours its route:
- *  each stretch takes the segment nearest to it (so the return along Old Government Rd is 6A, which the
+ *  each stretch takes the segment nearest to it (so the return along Old Government Rd is 5A, which the
  *  forward-only runner-simulation intervals leave out). Junction blips under 0.1 mi join the pass before. */
 function nearestPasses(fc: any, course: any): Pass[] {
   const co: LL[] = course.geometry.coordinates, mi: number[] = course.properties.mi, end = mi[mi.length - 1];
@@ -129,13 +129,13 @@ export function renderFlowProfile(c: any, mainSvg: string, profileSvg: string): 
       ? '<path class="' + cls + '" data-seg="' + part.code + '" d="' + precise(P) + '" fill="none" stroke="' + props.get(part.code).color + '" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>'
       : '<path class="' + cls + ' f20k-other" d="' + precise(P) + '" fill="none" stroke="#777777" stroke-width="1.3" stroke-linecap="round" stroke-linejoin="round"/>';
   }).join('');
-  // 6B leaves and rejoins at the approved Chimney Rock Cutoff junctions.
-  // Use the 55K GPX elevations where that track follows 6B. The original track differs
+  // 5B leaves and rejoins at the approved Chimney Rock Cutoff junctions.
+  // Use the 55K GPX elevations where that track follows 5B. The original track differs
   // from the approved approaches at 10.73–11.20 and 13.24–13.36; those deviations are excluded.
   type Branch55 = Branch & { endpoints: number[][] };
   let branch4b: Branch55 | null = null;
   {
-    const f4b = fc.features.find((f: any) => f.properties.code === '6B');
+    const f4b = fc.features.find((f: any) => f.properties.code === '5B');
     const line: number[][] = f4b?.geometry.coordinates ?? [];
     if (line.length > 1) {
       const g55 = loadGpx('55K');
@@ -155,7 +155,7 @@ export function renderFlowProfile(c: any, mainSvg: string, profileSvg: string): 
         if (!best || g55[j].m - g55[i].m > g55[best[1]].m - g55[best[0]].m) best = [i, j];
         i = j;
       }
-      if (!best) throw new Error('[flow profile] no 55K GPX elevations found for 6B');
+      if (!best) throw new Error('[flow profile] no 55K GPX elevations found for 5B');
       const track = g55.slice(best[0], best[1] + 1);
       const first = track[0], last = track[track.length - 1];
       const start = line[0], finish = line[line.length - 1];
@@ -168,7 +168,7 @@ export function renderFlowProfile(c: any, mainSvg: string, profileSvg: string): 
         { index: -1, m20: -1, mile: split + prefix + last.m - first.m + suffix, ft: ftAt(b.m) }
       ];
       const points = raw.map(p => ({ ...p, x: X(p.mile), y: Y(p.ft) }));
-      branch4b = { split, end: points[points.length - 1].mile, points, parts: [{ code: '6B', from: 0, to: points.length - 1 }], endpoints: [start, finish] };
+      branch4b = { split, end: points[points.length - 1].mile, points, parts: [{ code: '5B', from: 0, to: points.length - 1 }], endpoints: [start, finish] };
     }
   }
   const allBranches: Branch[] = branch4b ? [...branches, branch4b] : branches;
@@ -212,10 +212,10 @@ export function renderFlowProfile(c: any, mainSvg: string, profileSvg: string): 
   }
 
   if (branch4b) {
-    const p = props.get('6B');
+    const p = props.get('5B');
     [branch4b.points[0], branch4b.points[branch4b.points.length - 1]].forEach((q, n) => {
       const co = branch4b!.endpoints[n], name = n === 0 ? p.from : p.to;
-      const j: any = { name, mile: +q.mile.toFixed(3), url: gmaps(co), before: n === 0 ? '55K' : '6B', after: n === 0 ? '6B' : '55K', lon: co[0], lat: co[1], branch: true };
+      const j: any = { name, mile: +q.mile.toFixed(3), url: gmaps(co), before: n === 0 ? '55K' : '5B', after: n === 0 ? '5B' : '55K', lon: co[0], lat: co[1], branch: true };
       j.mapMile = +(n === 0 ? branch4b!.split : nearestMile(c100, co)).toFixed(3);
       junctions += dot(q.x, q.y, j);
       jdata.push(j);

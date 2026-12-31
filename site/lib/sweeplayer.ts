@@ -45,16 +45,16 @@ const BADGE_POS: Record<string, { t: number; dx: number; dy: number; leader?: bo
   '1A': { t: 0.48, dx: 18,  dy: -6,  leader: true },
   '3A': { t: 0.62, dx: 36.5,  dy: -30.6,  leader: true },
   '4A': { t: 0.50, dx: -28, dy: -5,  leader: true },
-  '6A': { t: 0.233418, dx: 34.7,  dy: -20.3,  leader: true },
-  '6B': { t: 0.50, dx: 0,   dy: -23, leader: true },
-  '5A': { t: 0.50, dx: -25, dy: 0,   leader: true },
-  '7A': { t: 0.52, dx: 46.4,  dy: 37.3,  leader: true },
-  '7B': { t: 0.45, dx: 27,  dy: 8,   leader: true },
-  '6C': { t: 0.52, dx: 19,  dy: -5,  leader: true },
-  '6D': { t: 0.78, dx: -23, dy: 0,   leader: true },
-  '6F': { t: 0.50, dx: -20, dy: 0,   leader: true },
-  '6E': { t: 0.45, dx: -23, dy: 0,   leader: true },
-  '5B': { t: 0.58098, dx: -21, dy: 4,   leader: true },
+  '5A': { t: 0.233418, dx: 34.7,  dy: -20.3,  leader: true },
+  '5B': { t: 0.50, dx: 0,   dy: -23, leader: true },
+  '4B': { t: 0.50, dx: -25, dy: 0,   leader: true },
+  '6A': { t: 0.52, dx: 46.4,  dy: 37.3,  leader: true },
+  '6B': { t: 0.45, dx: 27,  dy: 8,   leader: true },
+  '5C': { t: 0.52, dx: 19,  dy: -5,  leader: true },
+  '5D': { t: 0.78, dx: -23, dy: 0,   leader: true },
+  '5F': { t: 0.50, dx: -20, dy: 0,   leader: true },
+  '5E': { t: 0.45, dx: -23, dy: 0,   leader: true },
+  '4C': { t: 0.58098, dx: -21, dy: 4,   leader: true },
   '3B': { t: 0.62, dx: -22, dy: -3,  leader: true },
   '2A': { t: 0.42, dx: 6,   dy: 23,  leader: true },
 };
@@ -191,7 +191,6 @@ export function sweepLayer(c: any, V: any, access: string): string {
     '10:30 AM': '4',   // Righthand Shutup outbound release: Righthand Shutup
     '1:15 PM': '5',    // Solitario release: Paso al Solitario
     '3:45 PM': '3',    // Righthand Shutup return release: Whit Roy
-    '4:30 PM': '1',    // 20K finish release: Waterhole
     '6:45 PM': '1',    // Whit Roy release: Waterhole
     '9:30 PM': '1',    // Contrabando release: Waterhole
     '11:00 PM': 'S/F', // Waterhole release: first race start
