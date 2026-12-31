@@ -975,18 +975,6 @@ if (document.documentElement.classList.contains('embed') && parent !== window) {
 // ---- race calendar (sections/10-map.ts, lib/calview.ts): web agenda from the current moment forward (same structure every day), custom tips ----
 { const cv = document.querySelector<HTMLElement>('#pb-cal .cv'), sc = cv?.querySelector<HTMLElement>('.cv-scroll');
   if (cv && sc) {
-    // In-box list scroll, without trapping the host page: only this list is a scroller.
-    // At the top/bottom, leftover wheel / touch is forwarded to embed.js (window.scrollBy).
-    // No touch-action / overscroll-behavior on the iframe or embed root; preventDefault only on wheel at an edge.
-    if (inEmbed) {
-      const atEdge = (dy: number) => dy > 0 ? sc.scrollTop + sc.clientHeight >= sc.scrollHeight - 1 : dy < 0 ? sc.scrollTop <= 0 : false;
-      const blocked = () => document.documentElement.classList.contains('cal-fs') || hostFull;
-      const send = (dy: number) => { if (!dy || blocked()) return; parent.postMessage({ type: 'bbu-scroll-by', dy }, '*'); };
-      sc.addEventListener('wheel', (e) => { if (blocked() || !atEdge(e.deltaY)) return; e.preventDefault(); send(e.deltaY); }, { passive: false });
-      let lastY = 0;
-      sc.addEventListener('touchstart', (e) => { if (e.touches.length === 1) lastY = e.touches[0].clientY; }, { passive: true });
-      sc.addEventListener('touchmove', (e) => { if (e.touches.length !== 1 || blocked()) return; const y = e.touches[0].clientY, dy = lastY - y; lastY = y; if (atEdge(dy)) send(dy); }, { passive: true });
-    }
     const T0 = Date.UTC(2027, 0, 17, 6, 0); // midnight Jan 17 2027 CT (race day) = minute 0 of the calendar data
     // Categories work like distances: "All" checked + no group checked = every event; checking a group drills down to it; unchecking the last reverts to All.
     const catKeys = () => [...new Set([...document.querySelectorAll<HTMLInputElement>('input[data-cat]')].map((i) => i.dataset.cat!))];
@@ -1057,6 +1045,81 @@ if (document.documentElement.classList.contains('embed') && parent !== window) {
     sc.addEventListener('scroll', hide, { passive: true }); addEventListener('scroll', hide, { passive: true }); document.addEventListener('click', hide);
     addEventListener('keydown', (k: KeyboardEvent) => { if (k.key === 'Escape') hide(); });
   } }
+// ---- embed: inline lists scroll the host page natively; only deliberate list controls scroll their contents ----
+if (inEmbed) {
+  const root = document.documentElement;
+  const inline = (el: HTMLElement) => !hostFull && !root.classList.contains('hostfull') &&
+    !(el.matches('.cv-scroll') && root.classList.contains('cal-fs')) && !el.closest('dialog');
+  const lists = [...document.querySelectorAll<HTMLElement>('#pb-cal .cv-scroll, #pb-prof .flow-segments')];
+  const listOf = (t: EventTarget | null): HTMLElement | null => {
+    const el = t instanceof Element ? t.closest<HTMLElement>('#pb-cal .cv-scroll, #pb-prof .flow-segments') : null;
+    return el && inline(el) ? el : null;
+  };
+  for (const el of lists) {
+    el.addEventListener('wheel', (e: WheelEvent) => {
+      const el = listOf(e.target);
+      if (!el || !e.shiftKey || e.ctrlKey || e.metaKey) return;
+      const d = Math.abs(e.deltaY) >= Math.abs(e.deltaX) ? e.deltaY : e.deltaX;
+      if (!d) return;
+      e.preventDefault();
+      el.scrollTop += d * (e.deltaMode === 1 ? 16 : e.deltaMode === 2 ? el.clientHeight : 1);
+    }, { passive: false });
+    if (!el.hasAttribute('tabindex')) el.tabIndex = 0;
+    el.addEventListener('keydown', (e: KeyboardEvent) => {
+      if (e.target !== el || !inline(el) || e.ctrlKey || e.metaKey || e.altKey) return;
+      const max = el.scrollHeight - el.clientHeight;
+      let next: number;
+      if (e.key === 'ArrowDown') next = el.scrollTop + 40;
+      else if (e.key === 'ArrowUp') next = el.scrollTop - 40;
+      else if (e.key === 'PageDown') next = el.scrollTop + el.clientHeight * .8;
+      else if (e.key === 'PageUp') next = el.scrollTop - el.clientHeight * .8;
+      else if (e.key === 'Home') next = 0;
+      else if (e.key === 'End') next = max;
+      else return;
+      next = Math.max(0, Math.min(max, next));
+      if (Math.abs(next - el.scrollTop) < 1) return;
+      e.preventDefault();
+      el.scrollTop = next;
+    });
+
+    const container = el.matches('.cv-scroll') ? el.closest<HTMLElement>('.cv-list') : el.parentElement;
+    if (!container) continue;
+    const isCal = el.matches('.cv-scroll');
+    const controls: { button: HTMLButtonElement; dir: number }[] = [];
+    for (const dir of isCal ? [-1] : [-1, 1]) {
+      const button = document.createElement('button');
+      button.type = 'button';
+      button.className = 'embed-list-step ' + (dir < 0 ? 'up' : 'down') + (isCal ? ' calendar' : ' flow');
+      const name = isCal ? 'calendar events' : 'sweep segments';
+      button.setAttribute('aria-label', (dir < 0 ? 'Previous ' : 'More ') + name);
+      button.title = (dir < 0 ? 'Previous ' : 'More ') + name;
+      button.innerHTML = dir < 0
+        ? '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 15 6-6 6 6"/></svg>'
+        : '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg>';
+      button.hidden = true;
+      button.addEventListener('click', () => {
+        el.scrollBy({ top: dir * Math.max(60, el.clientHeight * .7), behavior: 'instant' });
+      });
+      container.appendChild(button);
+      controls.push({ button, dir });
+    }
+    const sync = () => {
+      const max = el.scrollHeight - el.clientHeight;
+      const visible = inline(el) && el.clientHeight > 0 && max > 2 && (isCal || root.classList.contains('sweepview'));
+      for (const { button, dir } of controls) {
+        const hide = !visible || (dir < 0 ? el.scrollTop <= 2 : el.scrollTop >= max - 2);
+        if (button.hidden !== hide) button.hidden = hide;
+      }
+    };
+    el.addEventListener('scroll', sync, { passive: true });
+    new ResizeObserver(sync).observe(el);
+    new MutationObserver(sync).observe(el, { childList: true, subtree: true });
+    new MutationObserver(() => requestAnimationFrame(sync)).observe(root, { attributes: true, attributeFilter: ['class'] });
+    addEventListener('resize', sync);
+    sync();
+  }
+}
+
 // ---- top nav: Distances / Aid stations scroll to those sections; Race calendar / Flow switch the views box and scroll to it ----
 { const nav = document.querySelector<HTMLElement>('.topnav');
   const navToggles = nav?.querySelector<HTMLElement>('.navtoggles');

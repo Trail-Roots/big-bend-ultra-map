@@ -1140,3 +1140,17 @@ svg.profile g.flowprof g.fj circle.fj-hit{pointer-events:all}
 svg.mainmap g.fj-pin.fj-flash circle:first-child{animation:fjflash 1.2s ease-out 2}
 @keyframes fjflash{0%{r:8;opacity:1}100%{r:34;opacity:0}}
 @media print{.fj-tip,svg.mainmap g.fj-pin{display:none}}
+
+/* Embedded inline lists: normal wheel and touch scrolling move the host page natively, including on reversal. */
+@media screen {
+  html.embed:not(.hostfull):not(.cal-fs) #pb-cal .cv-scroll,
+  html.embed:not(.hostfull) #pb-prof .flow-segments { overflow-y: hidden !important; }
+  .embed-list-step { position: absolute; z-index: 6; width: 24px; height: 24px; padding: 2px; border: 1px solid #d0d0d0; border-radius: 50%; background: rgba(255,255,255,.94); color: #555; cursor: pointer; display: inline-flex; align-items: center; justify-content: center; }
+  .embed-list-step[hidden] { display: none !important; }
+  .embed-list-step svg { width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+  .embed-list-step.up { top: 2px; left: 2px; }
+  .embed-list-step.flow.up { top: auto; bottom: 2px; left: 2px; }
+  .embed-list-step.down { bottom: 2px; left: 30px; }
+  .embed-list-step:hover, .embed-list-step:focus-visible { color: #111; border-color: #555; }
+}
+@media print { .embed-list-step { display: none !important; } }

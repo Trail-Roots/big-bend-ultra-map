@@ -151,7 +151,8 @@
       if (full) return;
       var dy = +e.data.dy;
       if (!isFinite(dy) || !dy) return;
-      window.scrollBy(0, dy);
+      cancelScrollCorrection();
+      window.scrollBy({top:dy,behavior:'instant'});
       pos();
       return;
     }
